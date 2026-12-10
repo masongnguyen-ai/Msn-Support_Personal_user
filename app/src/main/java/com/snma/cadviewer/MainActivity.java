@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
                     filePathCallback.onReceiveValue(null);
                 }
                 filePathCallback = callback;
-                launchPicker(WEB_FILE_CHOOSER_REQUEST);
+                launchPicker(WEB_FILE_CHOOSER_REQUEST, true);
                 return true;
             }
         });
@@ -94,11 +94,34 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void launchPicker(int requestCode) {
+    private static final String[] CAD_MIME_TYPES = new String[] {
+        "application/octet-stream",
+        "application/acad",
+        "application/x-acad",
+        "application/autocad_dwg",
+        "image/vnd.dwg",
+        "image/x-dwg",
+        "application/dxf",
+        "image/vnd.dxf",
+        "application/step",
+        "application/stp",
+        "model/step",
+        "model/iges",
+        "application/iges",
+        "model/stl",
+        "application/sla",
+        "application/vnd.ms-pki.stl",
+        "text/plain"
+    };
+
+    private void launchPicker(int requestCode, boolean filterCadOnly) {
         try {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("*/*");
+            if (filterCadOnly) {
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, CAD_MIME_TYPES);
+            }
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivityForResult(intent, requestCode);
         } catch (Exception e) {
@@ -106,8 +129,11 @@ public class MainActivity extends Activity {
                 Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
                 fallback.addCategory(Intent.CATEGORY_OPENABLE);
                 fallback.setType("*/*");
+                if (filterCadOnly) {
+                    fallback.putExtra(Intent.EXTRA_MIME_TYPES, CAD_MIME_TYPES);
+                }
                 fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivityForResult(Intent.createChooser(fallback, "Chọn bản vẽ 2D / 3D"), requestCode);
+                startActivityForResult(Intent.createChooser(fallback, "Chọn bản vẽ CAD (DWG/DXF/STEP/STL)"), requestCode);
             } catch (Exception ex) {
                 notifyJsError("Không mở được bộ chọn file: " + ex.getMessage());
             }
@@ -222,7 +248,17 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    launchPicker(NATIVE_FILE_PICKER_REQUEST);
+                    launchPicker(NATIVE_FILE_PICKER_REQUEST, true);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openFilePickerAll() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    launchPicker(NATIVE_FILE_PICKER_REQUEST, false);
                 }
             });
         }
