@@ -32,17 +32,17 @@ jobs:
       - name: Prepare APK file
         run: |
           ls -lh app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/debug/app-debug.apk CAD-2D-3D-Viewer-v2.4.apk
+          cp app/build/outputs/apk/debug/app-debug.apk CAD-2D-3D-Viewer-v2.5.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CAD-2D-3D-Viewer-Android-APK-v2.4
-          path: CAD-2D-3D-Viewer-v2.4.apk
+          name: CAD-2D-3D-Viewer-Android-APK-v2.5
+          path: CAD-2D-3D-Viewer-v2.5.apk
 
       - name: Publish Release APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="apk-v2.4-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" CAD-2D-3D-Viewer-v2.4.apk --title "CAD 2D/3D Viewer APK v2.4 (Build #${GITHUB_RUN_NUMBER})" --notes "Ho tro mo file DWG (AC1032) truc tiep bang LibreDWG WASM, loc duoi file CAD khi an Mo file (an anh/video/PDF), toi uu ve 2D 150k+ doi tuong va sua thanh do de len thanh toa do."
+          TAG="apk-v2.5-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" CAD-2D-3D-Viewer-v2.5.apk --title "CAD 2D/3D Viewer APK v2.5 (Build #${GITHUB_RUN_NUMBER})" --notes "Cap nhat icon ung dung moi (Adaptive Icon + mipmap mdpi-xxxhdpi) tu logo cua anh."
