@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.util.Base64;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -18,8 +19,15 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
-    private static final int FILE_CHOOSER_REQUEST = 1001;
-    private Uri pendingFileUri = null;
+    private static final int WEB_FILE_CHOOSER_REQUEST = 1001;
+    private static final int NATIVE_FILE_PICKER_REQUEST = 1002;
+
+    private Uri pendingIntentUri = null;
+    private boolean pageLoaded = false;
+
+    private final Object fileLock = new Object();
+    private byte[] nativeFileBytes = null;
+    private String nativeFileName = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,6 +46,8 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
 
+        webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
+
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -45,10 +55,7 @@ public class MainActivity extends Activity {
                     filePathCallback.onReceiveValue(null);
                 }
                 filePathCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                startActivityForResult(Intent.createChooser(intent, "Chọn bản vẽ DWG / DXF"), FILE_CHOOSER_REQUEST);
+                launchPicker(WEB_FILE_CHOOSER_REQUEST);
                 return true;
             }
         });
@@ -57,16 +64,18 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (pendingFileUri != null) {
-                    injectIntentFile(pendingFileUri);
-                    pendingFileUri = null;
+                pageLoaded = true;
+                if (pendingIntentUri != null) {
+                    Uri u = pendingIntentUri;
+                    pendingIntentUri = null;
+                    loadUriOnBackground(u);
                 }
             }
         });
 
         Intent intent = getIntent();
         if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
-            pendingFileUri = intent.getData();
+            pendingIntentUri = intent.getData();
         }
 
         webView.loadUrl("file:///android_asset/www/index.html");
@@ -75,61 +84,125 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
-            injectIntentFile(intent.getData());
+            if (pageLoaded) {
+                loadUriOnBackground(intent.getData());
+            } else {
+                pendingIntentUri = intent.getData();
+            }
         }
     }
 
-    private void injectIntentFile(Uri uri) {
+    private void launchPicker(int requestCode) {
         try {
-            String fileName = getFileName(uri);
-            InputStream is = getContentResolver().openInputStream(uri);
-            if (is == null) return;
-            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-            byte[] data = new byte[8192];
-            int nRead;
-            while ((nRead = is.read(data, 0, data.length)) != -1) {
-                buffer.write(data, 0, nRead);
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, requestCode);
+        } catch (Exception e) {
+            try {
+                Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+                fallback.addCategory(Intent.CATEGORY_OPENABLE);
+                fallback.setType("*/*");
+                fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivityForResult(Intent.createChooser(fallback, "Chọn bản vẽ 2D / 3D"), requestCode);
+            } catch (Exception ex) {
+                notifyJsError("Không mở được bộ chọn file: " + ex.getMessage());
             }
-            is.close();
-            String base64 = Base64.encodeToString(buffer.toByteArray(), Base64.NO_WRAP);
-            String safeName = fileName.replace("'", "\\'");
-            String js = "(function(){" +
-                "const bin = atob('" + base64 + "');" +
-                "const bytes = new Uint8Array(bin.length);" +
-                "for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);" +
-                "const f = new File([bytes], '" + safeName + "');" +
-                "if(typeof loadCadFile === 'function') loadCadFile(f);" +
-                "})();";
-            webView.evaluateJavascript(js, null);
-        } catch (Exception ignored) {}
+        }
+    }
+
+    private void loadUriOnBackground(final Uri uri) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                webView.evaluateJavascript("if(typeof window.__onNativeFileLoading==='function') window.__onNativeFileLoading();", null);
+            }
+        });
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String name = getFileName(uri);
+                    InputStream is = getContentResolver().openInputStream(uri);
+                    if (is == null) {
+                        notifyJsError("Không đọc được luồng dữ liệu của tệp.");
+                        return;
+                    }
+                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                    byte[] chunk = new byte[16384];
+                    int nRead;
+                    while ((nRead = is.read(chunk, 0, chunk.length)) != -1) {
+                        buffer.write(chunk, 0, nRead);
+                    }
+                    is.close();
+                    byte[] bytes = buffer.toByteArray();
+                    synchronized (fileLock) {
+                        nativeFileBytes = bytes;
+                        nativeFileName = name;
+                    }
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            webView.evaluateJavascript("if(typeof window.__onNativeFileReady==='function') window.__onNativeFileReady();", null);
+                        }
+                    });
+                } catch (Exception e) {
+                    notifyJsError("Lỗi đọc file: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+                }
+            }
+        }).start();
+    }
+
+    private void notifyJsError(final String msg) {
+        final String safe = msg.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                webView.evaluateJavascript("if(typeof window.__onNativeFileError==='function') window.__onNativeFileError('" + safe + "');", null);
+            }
+        });
     }
 
     private String getFileName(Uri uri) {
-        String result = "drawing.dxf";
-        if ("content".equals(uri.getScheme())) {
-            try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
-                if (cursor != null && cursor.moveToFirst()) {
-                    int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                    if (idx >= 0) result = cursor.getString(idx);
+        String result = "drawing.step";
+        try {
+            if ("content".equals(uri.getScheme())) {
+                try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                        if (idx >= 0) {
+                            String dn = cursor.getString(idx);
+                            if (dn != null && !dn.trim().isEmpty()) result = dn.trim();
+                        }
+                    }
                 }
+            } else if (uri.getPath() != null) {
+                int cut = uri.getPath().lastIndexOf('/');
+                if (cut != -1) result = uri.getPath().substring(cut + 1);
             }
-        } else if (uri.getPath() != null) {
-            int cut = uri.getPath().lastIndexOf('/');
-            if (cut != -1) result = uri.getPath().substring(cut + 1);
-        }
+        } catch (Exception ignored) {}
         return result;
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == FILE_CHOOSER_REQUEST && filePathCallback != null) {
-            Uri[] results = null;
+        if (requestCode == NATIVE_FILE_PICKER_REQUEST) {
             if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
-                results = new Uri[]{data.getData()};
+                loadUriOnBackground(data.getData());
             }
-            filePathCallback.onReceiveValue(results);
+            return;
+        }
+        if (requestCode == WEB_FILE_CHOOSER_REQUEST && filePathCallback != null) {
+            Uri uri = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
+            filePathCallback.onReceiveValue(null);
             filePathCallback = null;
+            if (uri != null) {
+                loadUriOnBackground(uri);
+            }
+            return;
         }
         super.onActivityResult(requestCode, resultCode, data);
     }
@@ -140,6 +213,49 @@ public class MainActivity extends Activity {
             webView.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    public class AndroidBridge {
+        @JavascriptInterface
+        public void openFilePicker() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    launchPicker(NATIVE_FILE_PICKER_REQUEST);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String getFileName() {
+            synchronized (fileLock) {
+                return nativeFileName != null ? nativeFileName : "";
+            }
+        }
+
+        @JavascriptInterface
+        public int getFileSize() {
+            synchronized (fileLock) {
+                return nativeFileBytes != null ? nativeFileBytes.length : 0;
+            }
+        }
+
+        @JavascriptInterface
+        public String readChunkBase64(int offset, int length) {
+            synchronized (fileLock) {
+                if (nativeFileBytes == null || offset < 0 || offset >= nativeFileBytes.length) return "";
+                int len = Math.min(length, nativeFileBytes.length - offset);
+                return Base64.encodeToString(nativeFileBytes, offset, len, Base64.NO_WRAP);
+            }
+        }
+
+        @JavascriptInterface
+        public void clearFile() {
+            synchronized (fileLock) {
+                nativeFileBytes = null;
+                nativeFileName = null;
+            }
         }
     }
 }
