@@ -8,8 +8,8 @@ android {
         applicationId "com.snma.cadviewer"
         minSdk 24
         targetSdk 34
-        versionCode 9
-        versionName "2.9.0"
+        versionCode 10
+        versionName "3.0.0"
     }
 
     buildTypes {

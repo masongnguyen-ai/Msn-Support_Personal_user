@@ -223,93 +223,122 @@
       border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
 
-    /* Bottom Sheets: View Mode & Layout Tools (Compact reference design) */
+    /* Side Vertical Zoom Slider (1-hand zoom for 2D & 3D) */
+    .zoom-rail {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      z-index: 17; width: 34px; padding: 5px 0;
+      background: rgba(18, 22, 30, 0.78); backdrop-filter: blur(6px);
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 17px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+      transition: opacity 0.18s;
+    }
+    .zoom-rail.hidden { opacity: 0; pointer-events: none; }
+    .zoom-step-btn {
+      width: 28px; height: 26px; border: none; background: transparent;
+      color: #e2e8f0; font-size: 17px; font-weight: 700; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 50%; cursor: pointer;
+    }
+    .zoom-step-btn:active { background: rgba(56, 189, 248, 0.25); color: #38bdf8; }
+    .zoom-slider-box {
+      width: 34px; height: 128px; display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .zoom-slider-box input[type="range"] {
+      width: 122px; height: 26px; margin: 0;
+      transform: rotate(-90deg);
+      accent-color: #38bdf8; cursor: pointer; background: transparent;
+    }
+
+    /* Bottom Sheets: View Mode & Layout Tools (Ultra-compact) */
     .sheet-backdrop {
       position: fixed; inset: 0; background: transparent; z-index: 45;
       display: none; align-items: flex-end; justify-content: center;
     }
     .sheet-backdrop.open { display: flex; }
     .sheet-panel {
-      width: 100%; max-width: 540px; background: #26282e; color: #f1f5f9;
-      border-top: 1px solid rgba(255,255,255,0.08); border-radius: 20px 20px 0 0;
-      padding: 16px 18px calc(10px + var(--safe-bottom));
-      box-shadow: 0 -10px 30px rgba(0,0,0,0.55);
+      width: 100%; max-width: 540px; background: rgba(34, 37, 43, 0.96); color: #f1f5f9;
+      border-top: 1px solid rgba(255,255,255,0.09); border-radius: 16px 16px 0 0;
+      padding: 10px 14px calc(6px + var(--safe-bottom));
+      box-shadow: 0 -8px 26px rgba(0,0,0,0.52);
+      backdrop-filter: blur(8px);
     }
-    .sheet-label { font-size: 13px; color: #9ca3af; font-weight: 500; margin-bottom: 12px; }
+    .sheet-label { font-size: 11px; color: #9ca3af; font-weight: 600; margin-bottom: 6px; }
     .bg-swatches {
-      display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 16px;
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 8px;
     }
     .bg-swatch {
-      aspect-ratio: 1 / 1; max-height: 48px; width: 100%; border-radius: 10px;
-      border: 2px solid rgba(255,255,255,0.14);
+      height: 32px; width: 100%; border-radius: 8px;
+      border: 1.5px solid rgba(255,255,255,0.16);
       cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center;
     }
-    .bg-swatch.active { border: 2.5px solid #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.35); }
+    .bg-swatch.active { border: 2px solid #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.32); }
     .bg-picker-wrap {
       background: #363942; color: #cbd5e1; overflow: hidden;
     }
-    .bg-picker-wrap svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+    .bg-picker-wrap svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.9; }
     .bg-picker-wrap input[type="color"] {
       position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
     }
-    .sheet-divider { height: 1px; background: rgba(255,255,255,0.12); margin: 14px 0; }
+    .sheet-divider { height: 1px; background: rgba(255,255,255,0.1); margin: 7px 0; }
     .view-cube-wrap {
-      display: grid; grid-template-columns: 3fr 28px 2fr; align-items: center; gap: 4px; margin-bottom: 14px;
+      display: grid; grid-template-columns: 3fr 22px 2fr; align-items: center; gap: 2px; margin-bottom: 6px;
     }
-    .view-cube-left { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .view-cube-right { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .view-cube-left { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+    .view-cube-right { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; }
     .view-cube-sep {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 4px; color: #9ca3af; height: 100%;
+      gap: 2px; color: #9ca3af; height: 100%;
     }
-    .view-cube-sep .sep-line { width: 1.5px; height: 14px; background: rgba(255,255,255,0.22); border-radius: 2px; }
-    .view-cube-sep svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .view-cube-sep .sep-line { width: 1.5px; height: 10px; background: rgba(255,255,255,0.2); border-radius: 2px; }
+    .view-cube-sep svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; }
     .vc-btn {
-      background: transparent; border: 1px solid transparent; border-radius: 8px;
-      color: #9ca3af; padding: 5px 2px; display: flex; flex-direction: column;
-      align-items: center; gap: 2px; font-size: 9px; font-weight: 600; cursor: pointer;
+      background: transparent; border: 1px solid transparent; border-radius: 7px;
+      color: #9ca3af; padding: 3px 1px; display: flex; flex-direction: column;
+      align-items: center; gap: 1px; font-size: 9px; font-weight: 600; cursor: pointer;
     }
     .vc-btn:active, .vc-btn.active {
       background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.6); color: #3b82f6;
     }
-    .vc-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+    .vc-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.65; }
     .vm-extras-row {
-      display: none; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px;
+      display: none; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 6px;
     }
     .vm-extras-row.show { display: flex; }
     .vm-mini-toggle {
       background: #333640; color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 999px; padding: 4px 11px; font-size: 11px; font-weight: 600; cursor: pointer;
+      border-radius: 999px; padding: 3px 10px; font-size: 10.5px; font-weight: 600; cursor: pointer;
     }
     .vm-mini-toggle.active {
       background: rgba(59,130,246,0.22); border-color: #3b82f6; color: #60a5fa;
     }
     .view-mode-tabs {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px;
     }
     .vm-tab {
-      background: transparent; border: none; border-radius: 9px;
-      color: #9ca3af; padding: 6px 4px; display: flex; flex-direction: column;
-      align-items: center; gap: 5px; font-size: 11px; font-weight: 600; cursor: pointer;
+      background: transparent; border: none; border-radius: 8px;
+      color: #9ca3af; padding: 4px 2px; display: flex; flex-direction: column;
+      align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; cursor: pointer;
     }
-    .vm-tab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+    .vm-tab svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.75; }
     .vm-tab.active { color: #3b82f6; }
     .sheet-footer {
       position: relative; display: flex; align-items: center; justify-content: center;
-      margin-top: 12px; padding: 8px 0 2px;
-      font-size: 15px; font-weight: 700; color: #d1d5db;
+      margin-top: 6px; padding: 4px 0 0;
+      font-size: 13px; font-weight: 700; color: #d1d5db;
     }
     .sheet-done-btn {
       position: absolute; right: 0; top: 50%; transform: translateY(-50%);
       background: transparent; border: none; color: #3b82f6;
-      padding: 6px 8px; cursor: pointer; display: inline-flex; align-items: center;
+      padding: 4px 6px; cursor: pointer; display: inline-flex; align-items: center;
     }
-    .sheet-done-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2.6; }
-    .layout-list { display: flex; flex-direction: column; gap: 9px; max-height: 44vh; overflow-y: auto; }
+    .sheet-done-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2.6; }
+    .layout-list { display: flex; flex-direction: column; gap: 7px; max-height: 38vh; overflow-y: auto; }
     .layout-pill {
-      width: 100%; text-align: left; padding: 13px 16px; border-radius: 10px;
+      width: 100%; text-align: left; padding: 10px 14px; border-radius: 9px;
       background: #33363f; border: none; color: #9ca3af;
-      font-size: 15px; font-weight: 500; cursor: pointer;
+      font-size: 14px; font-weight: 500; cursor: pointer;
       display: flex; align-items: center; justify-content: space-between;
     }
     .layout-pill.active {
@@ -350,6 +379,14 @@
     <div class="hud-measure" id="hudMeasure">
       <span id="measureText">L = 0.00 m</span>
       <button id="btnClearMeasure">Xóa</button>
+    </div>
+
+    <div class="zoom-rail" id="zoomRail" aria-label="Phóng to thu nhỏ">
+      <button class="zoom-step-btn" id="btnZoomIn" title="Phóng to">+</button>
+      <div class="zoom-slider-box">
+        <input type="range" id="zoomSlider" min="0" max="100" value="50" />
+      </div>
+      <button class="zoom-step-btn" id="btnZoomOut" title="Thu nhỏ">−</button>
     </div>
 
     <div class="section-slider-bar" id="sectionBar">
@@ -629,6 +666,8 @@ let selectedEntity = null;
 let measurePoints = [];
 let snapPoint = null;
 let camera = { x: 0, y: 0, zoom: 1 };
+let fitZoom2D = 1;
+let isZoomSliding = false;
 let lastPointers = new Map();
 let lastPinchDist = 0;
 let pointerDownPos = null;
@@ -1103,6 +1142,8 @@ function zoomExtents() {
   camera.x = (minX + maxX) / 2;
   camera.y = (minY + maxY) / 2;
   camera.zoom = Math.min(canvas.width / Math.max(maxX - minX, 0.1), canvas.height / Math.max(maxY - minY, 0.1)) * 0.86;
+  fitZoom2D = camera.zoom;
+  syncZoomSliderFromCamera();
   render2D();
 }
 
@@ -1276,6 +1317,7 @@ canvas.addEventListener('pointermove', (e) => {
       camera.zoom = Math.max(0.05, Math.min(5000, camera.zoom * (newDist / lastPinchDist)));
       const after = screenToWorld(mx, my);
       camera.x += before.x - after.x; camera.y += before.y - after.y;
+      syncZoomSliderFromCamera();
     }
     lastPinchDist = newDist; render2D(); return;
   }
@@ -1366,6 +1408,9 @@ function initThreeJS() {
   controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
   controls3D.enableDamping = true;
   controls3D.dampingFactor = 0.08;
+  controls3D.addEventListener('change', () => {
+    if (!isZoomSliding && currentMode === '3D') syncZoomSliderFromCamera();
+  });
 
   // Neutral CAD Studio lighting (accurate colors, no cyan color cast)
   const hemi = new THREE.HemisphereLight(0xffffff, 0xd8dee9, 0.72);
@@ -1506,6 +1551,7 @@ function set3DView(view) {
   else camera3D.position.set(center.x + dist * 0.75, center.y + dist * 0.6, center.z + dist * 0.85);
   controls3D.target.copy(center);
   controls3D.update();
+  syncZoomSliderFromCamera();
 }
 
 // Project current 2D DWG/DXF entities into Three.js 3D Wireframe space so user can orbit in 3D ISO
@@ -2280,15 +2326,84 @@ function renderLayoutSheet() {
   });
 }
 
+// Side Vertical Zoom Slider (2D & 3D logarithmic smooth zoom)
+function syncZoomSliderFromCamera() {
+  const sl = document.getElementById('zoomSlider');
+  if (!sl || isZoomSliding) return;
+  let val = 50;
+  if (currentMode === '3D') {
+    if (modelBounds3D && camera3D && controls3D) {
+      const baseDist = Math.max(modelBounds3D.size * 1.65, 0.1);
+      const curDist = Math.max(camera3D.position.distanceTo(controls3D.target), 1e-4);
+      // s = 50 - 50 * ln(curDist / baseDist) / ln(6)
+      val = 50 - 50 * (Math.log(curDist / baseDist) / Math.log(6));
+    }
+  } else {
+    const baseZoom = Math.max(fitZoom2D, 1e-6);
+    const curZoom = Math.max(camera.zoom, 1e-6);
+    val = 50 + 50 * (Math.log(curZoom / baseZoom) / Math.log(12));
+  }
+  sl.value = String(Math.max(0, Math.min(100, Math.round(val))));
+}
+
+function applyZoomSliderValue(val) {
+  const s = Math.max(0, Math.min(100, val));
+  if (currentMode === '3D') {
+    if (!modelBounds3D || !camera3D || !controls3D) return;
+    const baseDist = Math.max(modelBounds3D.size * 1.65, 0.1);
+    const targetDist = baseDist * Math.pow(6, (50 - s) / 50);
+    const dir = camera3D.position.clone().sub(controls3D.target);
+    if (dir.lengthSq() < 1e-10) dir.set(0.72, 0.58, 0.72);
+    dir.normalize().multiplyScalar(targetDist);
+    camera3D.position.copy(controls3D.target).add(dir);
+    controls3D.update();
+  } else {
+    const baseZoom = Math.max(fitZoom2D, 1e-6);
+    camera.zoom = Math.max(0.0001, Math.min(500000, baseZoom * Math.pow(12, (s - 50) / 50)));
+    render2D();
+  }
+}
+
+const zoomSliderEl = document.getElementById('zoomSlider');
+zoomSliderEl.addEventListener('pointerdown', () => { isZoomSliding = true; });
+zoomSliderEl.addEventListener('pointerup', () => { isZoomSliding = false; });
+zoomSliderEl.addEventListener('pointercancel', () => { isZoomSliding = false; });
+zoomSliderEl.oninput = (e) => {
+  isZoomSliding = true;
+  applyZoomSliderValue(parseFloat(e.target.value));
+};
+zoomSliderEl.onchange = () => { isZoomSliding = false; };
+
+document.getElementById('btnZoomIn').onclick = () => {
+  const next = Math.min(100, parseFloat(zoomSliderEl.value) + 8);
+  zoomSliderEl.value = String(Math.round(next));
+  applyZoomSliderValue(next);
+};
+document.getElementById('btnZoomOut').onclick = () => {
+  const next = Math.max(0, parseFloat(zoomSliderEl.value) - 8);
+  zoomSliderEl.value = String(Math.round(next));
+  applyZoomSliderValue(next);
+};
+
+function setZoomRailHidden(hidden) {
+  const rail = document.getElementById('zoomRail');
+  if (rail) rail.classList.toggle('hidden', hidden);
+}
+
 const openLayoutSheet = () => {
   renderLayoutSheet();
   document.getElementById('layoutSheet').classList.add('open');
+  setZoomRailHidden(true);
 };
 document.getElementById('btnLayouts').onclick = openLayoutSheet;
 document.getElementById('btn3DLayout').onclick = openLayoutSheet;
-document.getElementById('btnCloseLayoutSheet').onclick = () => document.getElementById('layoutSheet').classList.remove('open');
+const closeLayoutSheet = () => {
+  document.getElementById('layoutSheet').classList.remove('open');
+  setZoomRailHidden(false);
+};
+document.getElementById('btnCloseLayoutSheet').onclick = closeLayoutSheet;
 document.getElementById('layoutSheet').onclick = (e) => {
-  if (e.target.id === 'layoutSheet') document.getElementById('layoutSheet').classList.remove('open');
+  if (e.target.id === 'layoutSheet') closeLayoutSheet();
 };
 
 // View Mode Sheet (Background colors + 10-angle View Cube + 2D/3D Wireframe/3D Solid)
@@ -2314,12 +2429,17 @@ function syncViewModeSheetUI() {
 const openViewModeSheet = () => {
   syncViewModeSheetUI();
   document.getElementById('viewModeSheet').classList.add('open');
+  setZoomRailHidden(true);
+};
+const closeViewModeSheet = () => {
+  document.getElementById('viewModeSheet').classList.remove('open');
+  setZoomRailHidden(false);
 };
 document.getElementById('btnViewMode2D').onclick = openViewModeSheet;
 document.getElementById('btnViewMode3D').onclick = openViewModeSheet;
-document.getElementById('btnCloseViewMode').onclick = () => document.getElementById('viewModeSheet').classList.remove('open');
+document.getElementById('btnCloseViewMode').onclick = closeViewModeSheet;
 document.getElementById('viewModeSheet').onclick = (e) => {
-  if (e.target.id === 'viewModeSheet') document.getElementById('viewModeSheet').classList.remove('open');
+  if (e.target.id === 'viewModeSheet') closeViewModeSheet();
 };
 
 document.querySelectorAll('#bgSwatches .bg-swatch[data-bg]').forEach(btn => {
