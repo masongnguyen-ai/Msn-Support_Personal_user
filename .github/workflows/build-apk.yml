@@ -32,17 +32,17 @@ jobs:
       - name: Prepare APK file
         run: |
           ls -lh app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/debug/app-debug.apk CAD-2D-3D-Viewer-v2.6.apk
+          cp app/build/outputs/apk/debug/app-debug.apk CAD-GD-v2.7.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CAD-2D-3D-Viewer-Android-APK-v2.6
-          path: CAD-2D-3D-Viewer-v2.6.apk
+          name: CAD-GD-Android-APK-v2.7
+          path: CAD-GD-v2.7.apk
 
       - name: Publish Release APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="apk-v2.6-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" CAD-2D-3D-Viewer-v2.6.apk --title "CAD 2D/3D Viewer APK v2.6 (Build #${GITHUB_RUN_NUMBER})" --notes "Sua triet de loi nap libredwg-web.wasm (HTTP 400 do 2 dau gach cheo //), nap truc tiep wasmBinary cho DWG AC1032."
+          TAG="apk-v2.7-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" CAD-GD-v2.7.apk --title "CAD GD APK v2.7 (Build #${GITHUB_RUN_NUMBER})" --notes "Doi ten hien thi ung dung thanh CAD GD (6 ky tu, khong bi cat tren man hinh dien thoai)."
