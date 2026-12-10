@@ -32,17 +32,17 @@ jobs:
       - name: Prepare APK file
         run: |
           ls -lh app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/debug/app-debug.apk CAD-2D-3D-Viewer-v2.1.apk
+          cp app/build/outputs/apk/debug/app-debug.apk CAD-2D-3D-Viewer-v2.2.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CAD-2D-3D-Viewer-Android-APK
-          path: CAD-2D-3D-Viewer-v2.1.apk
+          name: CAD-2D-3D-Viewer-Android-APK-v2.2
+          path: CAD-2D-3D-Viewer-v2.2.apk
 
       - name: Publish Release APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="apk-v2.1-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" CAD-2D-3D-Viewer-v2.1.apk --title "CAD 2D/3D Viewer APK v2.1 (Build #${GITHUB_RUN_NUMBER})" --notes "Auto-built Debug APK (with OrbitControls Three.js 0.147.0 fix)."
+          TAG="apk-v2.2-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" CAD-2D-3D-Viewer-v2.2.apk --title "CAD 2D/3D Viewer APK v2.2 (Build #${GITHUB_RUN_NUMBER})" --notes "Bo sung mat cat 3 truc X, Y, Z (dao chieu, dat lai, cat ca duong canh B-Rep)."

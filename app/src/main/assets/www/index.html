@@ -89,11 +89,31 @@
     }
     .section-slider-bar {
       position: absolute; bottom: 12px; left: 12px; right: 12px; z-index: 18;
-      background: rgba(15, 23, 42, 0.92); border: 1px solid var(--border);
-      border-radius: 10px; padding: 8px 12px; display: none; align-items: center; gap: 10px;
-      font-size: 12px;
+      background: rgba(15, 23, 42, 0.94); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px; display: none; flex-direction: column; gap: 6px;
+      font-size: 12px; backdrop-filter: blur(6px);
     }
-    .section-slider-bar input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 700; color: var(--text-muted);
+    }
+    .sec-reset-btn, .sec-flip-btn {
+      background: #1e293b; color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .sec-flip-btn.active {
+      background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: var(--accent);
+    }
+    .section-row { display: flex; align-items: center; gap: 8px; }
+    .section-row input[type="range"] { flex: 1; accent-color: var(--accent); height: 20px; }
+    .sec-axis {
+      width: 18px; text-align: center; font-weight: 800; font-size: 12px;
+      border-radius: 4px; padding: 1px 0;
+    }
+    .sec-x { color: #f87171; background: rgba(239, 68, 68, 0.16); }
+    .sec-y { color: #4ade80; background: rgba(34, 197, 94, 0.16); }
+    .sec-z { color: #38bdf8; background: rgba(56, 189, 248, 0.16); }
+    .sec-val { width: 34px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; color: var(--text-muted); }
 
     #magnifier {
       position: absolute; width: 116px; height: 116px; border-radius: 50%;
@@ -195,9 +215,28 @@
     </div>
 
     <div class="section-slider-bar" id="sectionBar">
-      <span>Mặt cắt Y:</span>
-      <input type="range" id="sectionRange" min="0" max="100" value="100" />
-      <span id="sectionVal">100%</span>
+      <div class="section-header">
+        <span>Mặt cắt 3D (X / Y / Z)</span>
+        <button class="sec-reset-btn" id="btnSectionReset">Đặt lại</button>
+      </div>
+      <div class="section-row">
+        <span class="sec-axis sec-x">X</span>
+        <input type="range" id="sectionRangeX" min="0" max="100" value="100" />
+        <span class="sec-val" id="sectionValX">100%</span>
+        <button class="sec-flip-btn" id="btnFlipX" title="Đảo chiều cắt X">⇄</button>
+      </div>
+      <div class="section-row">
+        <span class="sec-axis sec-y">Y</span>
+        <input type="range" id="sectionRangeY" min="0" max="100" value="100" />
+        <span class="sec-val" id="sectionValY">100%</span>
+        <button class="sec-flip-btn" id="btnFlipY" title="Đảo chiều cắt Y">⇄</button>
+      </div>
+      <div class="section-row">
+        <span class="sec-axis sec-z">Z</span>
+        <input type="range" id="sectionRangeZ" min="0" max="100" value="100" />
+        <span class="sec-val" id="sectionValZ">100%</span>
+        <button class="sec-flip-btn" id="btnFlipZ" title="Đảo chiều cắt Z">⇄</button>
+      </div>
     </div>
   </div>
 
@@ -643,7 +682,12 @@ canvas.addEventListener('pointerup', (e) => {
 let scene3D, camera3D, renderer3D, controls3D, modelGroup3D;
 let wireframe3D = false;
 let sectionEnabled = false;
-let clipPlane3D = null;
+let clipPlanes3D = { x: null, y: null, z: null };
+let sectionState = {
+  x: { pct: 100, flipped: false },
+  y: { pct: 100, flipped: false },
+  z: { pct: 100, flipped: false }
+};
 let modelBounds3D = null;
 let measure3DMode = false;
 let measure3DPoints = [];
@@ -683,7 +727,9 @@ function initThreeJS() {
   gridHelper.name = 'gridHelper';
   scene3D.add(gridHelper);
 
-  clipPlane3D = new THREE.Plane(new THREE.Vector3(0, -1, 0), 100);
+  clipPlanes3D.x = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e6);
+  clipPlanes3D.y = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6);
+  clipPlanes3D.z = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e6);
   modelGroup3D = new THREE.Group();
   scene3D.add(modelGroup3D);
 
@@ -744,6 +790,63 @@ function clear3DScene() {
   measure3DPoints = [];
 }
 
+function getActiveClipPlanes() {
+  if (!sectionEnabled || !clipPlanes3D.x) return [];
+  return [clipPlanes3D.x, clipPlanes3D.y, clipPlanes3D.z];
+}
+
+function updateClipPlaneAxis(axis) {
+  const plane = clipPlanes3D[axis];
+  if (!plane || !modelBounds3D) return;
+  const st = sectionState[axis];
+  const minV = modelBounds3D.min[axis];
+  const maxV = modelBounds3D.max[axis];
+  const span = Math.max(maxV - minV, 0.001);
+  const pad = span * 0.005;
+  const dir = st.flipped ? 1 : -1;
+  plane.normal.set(
+    axis === 'x' ? dir : 0,
+    axis === 'y' ? dir : 0,
+    axis === 'z' ? dir : 0
+  );
+  if (!st.flipped) {
+    const cutVal = (minV - pad) + (span + 2 * pad) * (st.pct / 100);
+    plane.constant = cutVal;
+  } else {
+    const cutVal = (maxV + pad) - (span + 2 * pad) * (st.pct / 100);
+    plane.constant = -cutVal;
+  }
+}
+
+function updateAllClipPlanes() {
+  updateClipPlaneAxis('x');
+  updateClipPlaneAxis('y');
+  updateClipPlaneAxis('z');
+}
+
+function applySectionPlanesToModel() {
+  if (!modelGroup3D) return;
+  const planes = getActiveClipPlanes();
+  modelGroup3D.traverse(obj => {
+    if ((obj.isMesh || obj.isLineSegments) && obj.material) {
+      obj.material.clippingPlanes = planes;
+      obj.material.needsUpdate = true;
+    }
+  });
+}
+
+function resetSectionControls() {
+  ['x', 'y', 'z'].forEach(axis => {
+    sectionState[axis].pct = 100;
+    sectionState[axis].flipped = false;
+    const axU = axis.toUpperCase();
+    document.getElementById('sectionRange' + axU).value = '100';
+    document.getElementById('sectionVal' + axU).textContent = '100%';
+    document.getElementById('btnFlip' + axU).classList.remove('active');
+  });
+  updateAllClipPlanes();
+}
+
 function fitCameraTo3D() {
   if (!modelGroup3D || modelGroup3D.children.length === 0) return;
   const box = new THREE.Box3().setFromObject(modelGroup3D);
@@ -751,6 +854,8 @@ function fitCameraTo3D() {
   const size = box.getSize(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.y, size.z, 0.1);
   modelBounds3D = { min: box.min, max: box.max, center, size: maxDim };
+  updateAllClipPlanes();
+  applySectionPlanesToModel();
 
   const dist = maxDim * 1.65;
   camera3D.position.set(center.x + dist * 0.75, center.y + dist * 0.65, center.z + dist * 0.85);
@@ -772,15 +877,15 @@ function loadSample3DTank() {
 
   const matTank = new THREE.MeshStandardMaterial({
     color: 0x38bdf8, metalness: 0.45, roughness: 0.35, side: THREE.DoubleSide,
-    clippingPlanes: sectionEnabled ? [clipPlane3D] : []
+    clippingPlanes: getActiveClipPlanes()
   });
   const matFlange = new THREE.MeshStandardMaterial({
     color: 0x94a3b8, metalness: 0.65, roughness: 0.25, side: THREE.DoubleSide,
-    clippingPlanes: sectionEnabled ? [clipPlane3D] : []
+    clippingPlanes: getActiveClipPlanes()
   });
   const matMotor = new THREE.MeshStandardMaterial({
     color: 0xf59e0b, metalness: 0.3, roughness: 0.4,
-    clippingPlanes: sectionEnabled ? [clipPlane3D] : []
+    clippingPlanes: getActiveClipPlanes()
   });
 
   // Thân bồn trụ đứng D1600 x H2200
@@ -866,14 +971,17 @@ async function parseStepOrIges(file, ext) {
       const mat = new THREE.MeshStandardMaterial({
         color: c, metalness: 0.35, roughness: 0.4, side: THREE.DoubleSide,
         wireframe: wireframe3D,
-        clippingPlanes: sectionEnabled ? [clipPlane3D] : []
+        clippingPlanes: getActiveClipPlanes()
       });
       const mesh = new THREE.Mesh(geo, mat);
       modelGroup3D.add(mesh);
 
       // Add crisp B-Rep edge lines
       const edges = new THREE.EdgesGeometry(geo, 28);
-      const lineSeg = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x0f172a, opacity: 0.45, transparent: true }));
+      const lineSeg = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
+        color: 0x0f172a, opacity: 0.45, transparent: true,
+        clippingPlanes: getActiveClipPlanes()
+      }));
       mesh.add(lineSeg);
     });
 
@@ -910,7 +1018,11 @@ function parseSTL(buffer) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.35, roughness: 0.4, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8, metalness: 0.35, roughness: 0.4, side: THREE.DoubleSide,
+    wireframe: wireframe3D,
+    clippingPlanes: getActiveClipPlanes()
+  });
   modelGroup3D.add(new THREE.Mesh(geo, mat));
   fitCameraTo3D();
   showToast(`Đã mở mô hình STL (${faces} tam giác)`);
@@ -975,22 +1087,26 @@ document.getElementById('btn3DSection').onclick = () => {
   sectionEnabled = !sectionEnabled;
   document.getElementById('btn3DSection').classList.toggle('active', sectionEnabled);
   document.getElementById('sectionBar').style.display = sectionEnabled ? 'flex' : 'none';
-  modelGroup3D.traverse(obj => {
-    if (obj.isMesh && obj.material) {
-      obj.material.clippingPlanes = sectionEnabled ? [clipPlane3D] : [];
-      obj.material.needsUpdate = true;
-    }
-  });
+  if (sectionEnabled) updateAllClipPlanes();
+  applySectionPlanesToModel();
 };
 
-document.getElementById('sectionRange').oninput = (e) => {
-  const pct = parseInt(e.target.value, 10);
-  document.getElementById('sectionVal').textContent = pct + '%';
-  if (modelBounds3D) {
-    const yCut = modelBounds3D.min.y + ((modelBounds3D.max.y - modelBounds3D.min.y) * pct) / 100;
-    clipPlane3D.constant = yCut;
-  }
-};
+['x', 'y', 'z'].forEach(axis => {
+  const axU = axis.toUpperCase();
+  document.getElementById('sectionRange' + axU).oninput = (e) => {
+    const pct = parseInt(e.target.value, 10);
+    sectionState[axis].pct = pct;
+    document.getElementById('sectionVal' + axU).textContent = pct + '%';
+    updateClipPlaneAxis(axis);
+  };
+  document.getElementById('btnFlip' + axU).onclick = (e) => {
+    sectionState[axis].flipped = !sectionState[axis].flipped;
+    e.currentTarget.classList.toggle('active', sectionState[axis].flipped);
+    updateClipPlaneAxis(axis);
+  };
+});
+
+document.getElementById('btnSectionReset').onclick = resetSectionControls;
 
 document.getElementById('btn3DFit').onclick = fitCameraTo3D;
 
