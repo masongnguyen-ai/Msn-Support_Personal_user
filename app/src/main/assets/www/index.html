@@ -215,6 +215,79 @@
       background: #1e293b; color: var(--text-main); border: 1px solid var(--border);
       border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
+
+    /* Bottom Sheets: View Mode & Layout Tools */
+    .sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 45;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet-panel {
+      width: 100%; max-width: 540px; background: #1e222b; color: #f1f5f9;
+      border-top: 1px solid #334155; border-radius: 18px 18px 0 0;
+      padding: 14px 16px calc(12px + var(--safe-bottom));
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.5);
+    }
+    .sheet-label { font-size: 12px; color: #94a3b8; font-weight: 600; margin-bottom: 10px; }
+    .bg-swatches {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 14px;
+    }
+    .bg-swatch {
+      height: 40px; border-radius: 9px; border: 2px solid rgba(148,163,184,0.35);
+      cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center;
+    }
+    .bg-swatch.active { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,0.35); }
+    .bg-picker-wrap {
+      background: #2b313e; color: #e2e8f0; font-size: 16px; overflow: hidden;
+    }
+    .bg-picker-wrap input[type="color"] {
+      position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
+    }
+    .sheet-divider { height: 1px; background: rgba(148,163,184,0.2); margin: 12px 0; }
+    .view-cube-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px;
+    }
+    .vc-btn {
+      background: #262b36; border: 1px solid transparent; border-radius: 8px;
+      color: #cbd5e1; padding: 6px 2px; display: flex; flex-direction: column;
+      align-items: center; gap: 3px; font-size: 10px; font-weight: 600; cursor: pointer;
+    }
+    .vc-btn:active, .vc-btn.active {
+      background: rgba(56,189,248,0.18); border-color: #38bdf8; color: #38bdf8;
+    }
+    .vc-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .view-mode-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px;
+    }
+    .vm-tab {
+      background: #262b36; border: 1px solid transparent; border-radius: 9px;
+      color: #94a3b8; padding: 8px 4px; display: flex; flex-direction: column;
+      align-items: center; gap: 4px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .vm-tab svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .vm-tab.active {
+      background: rgba(56,189,248,0.16); border-color: #38bdf8; color: #38bdf8;
+    }
+    .sheet-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(148,163,184,0.18);
+      font-size: 14px; font-weight: 700; color: #cbd5e1;
+    }
+    .sheet-done-btn {
+      background: transparent; border: none; color: #38bdf8;
+      font-size: 18px; font-weight: 800; padding: 4px 10px; cursor: pointer;
+    }
+    .layout-list { display: flex; flex-direction: column; gap: 8px; max-height: 42vh; overflow-y: auto; }
+    .layout-pill {
+      width: 100%; text-align: left; padding: 12px 14px; border-radius: 10px;
+      background: #2a2f3a; border: 1px solid transparent; color: #cbd5e1;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .layout-pill.active {
+      background: #0284c7; color: #ffffff; border-color: #38bdf8;
+    }
+    .layout-pill small { opacity: 0.78; font-weight: 500; font-size: 11px; }
   </style>
   <!-- Three.js & OrbitControls + OCCT-Import-JS for STEP/IGES/BREP 3D -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -232,7 +305,7 @@
       <input type="file" id="fileInput" accept=".dxf,.dwg,.step,.stp,.iges,.igs,.stl" hidden />
       <button class="btn btn-primary" id="btnOpen">Mở file</button>
       <button class="btn btn-icon" id="btnSample3D" title="Xem thử mô hình 3D Bồn khuấy">3D Mẫu</button>
-      <button class="btn btn-icon" id="btnTheme" title="Đổi nền Đen/Trắng">☀/☾</button>
+      <button class="btn btn-icon" id="btnViewMode" title="Màu nền và Chế độ xem">Xem</button>
     </div>
   </header>
 
@@ -285,9 +358,9 @@
 
   <!-- 2D Toolbar -->
   <nav class="toolbar" id="toolbar2D">
-    <button class="tool-btn active" data-tool="pan" id="toolPan">
-      <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-1.4-1.4a2 2 0 0 0-2.8 2.8l5.3 5.3A4 4 0 0 0 10 22h5a4 4 0 0 0 4-4v-5a2 2 0 0 0-4 0"/></svg>
-      <span>Di chuyển</span>
+    <button class="tool-btn" id="btnLayouts">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+      <span>Layout</span>
     </button>
     <button class="tool-btn" data-tool="dist" id="toolDist">
       <svg viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></svg>
@@ -342,6 +415,66 @@
   </div>
 </div>
 
+<!-- View Mode Bottom Sheet -->
+<div class="sheet-backdrop" id="viewModeSheet">
+  <div class="sheet-panel">
+    <div class="sheet-label">Màu nền (Background color)</div>
+    <div class="bg-swatches" id="bgSwatches">
+      <button class="bg-swatch" data-bg="#ffffff" style="background:#ffffff;" title="Trắng"></button>
+      <button class="bg-swatch" data-bg="#0b1120" style="background:#0b1120;" title="Đen"></button>
+      <button class="bg-swatch" data-bg="#9ca3af" style="background:#9ca3af;" title="Xám"></button>
+      <button class="bg-swatch" data-bg="#1e3a8a" style="background:#1e3a8a;" title="Xanh dương"></button>
+      <button class="bg-swatch" data-bg="#fef9c3" style="background:#fef9c3;" title="Vàng kem"></button>
+      <label class="bg-swatch bg-picker-wrap" title="Tự chọn màu nền">
+        <span>✎</span>
+        <input type="color" id="customBgPicker" value="#fef9c3" />
+      </label>
+    </div>
+    <div class="sheet-divider"></div>
+    <div class="view-cube-grid" id="viewCubeGrid">
+      <button class="vc-btn" data-cube="top"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="5" width="14" height="5" fill="currentColor" opacity="0.45"/></svg><span>Trên</span></button>
+      <button class="vc-btn" data-cube="bottom"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="14" width="14" height="5" fill="currentColor" opacity="0.45"/></svg><span>Dưới</span></button>
+      <button class="vc-btn" data-cube="front"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor" opacity="0.25"/></svg><span>Trước</span></button>
+      <button class="vc-btn" data-cube="sw"><svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg><span>SW ISO</span></button>
+      <button class="vc-btn" data-cube="se"><svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg><span>SE ISO</span></button>
+      <button class="vc-btn" data-cube="left"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="5" width="5" height="14" fill="currentColor" opacity="0.45"/></svg><span>Trái</span></button>
+      <button class="vc-btn" data-cube="right"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="14" y="5" width="5" height="14" fill="currentColor" opacity="0.45"/></svg><span>Phải</span></button>
+      <button class="vc-btn" data-cube="back"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" stroke-dasharray="3 2"/></svg><span>Sau</span></button>
+      <button class="vc-btn" data-cube="ne"><svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8" stroke-dasharray="2 2"/><polyline points="3 8 12 13 21 8"/></svg><span>NE ISO</span></button>
+      <button class="vc-btn" data-cube="nw"><svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8" stroke-dasharray="2 2"/><polyline points="3 8 12 13 21 8"/></svg><span>NW ISO</span></button>
+    </div>
+    <div class="view-mode-tabs">
+      <button class="vm-tab" id="vmTab2D">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>
+        <span>2D Phẳng</span>
+      </button>
+      <button class="vm-tab" id="vmTab3DWire">
+        <svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>
+        <span>3D Khung dây</span>
+      </button>
+      <button class="vm-tab" id="vmTab3DSolid">
+        <svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8" fill="currentColor" opacity="0.3"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>
+        <span>3D Khối đặc</span>
+      </button>
+    </div>
+    <div class="sheet-footer">
+      <span>Chế độ xem</span>
+      <button class="sheet-done-btn" id="btnCloseViewMode">✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- Layout Tools Bottom Sheet -->
+<div class="sheet-backdrop" id="layoutSheet">
+  <div class="sheet-panel">
+    <div class="layout-list" id="layoutList"></div>
+    <div class="sheet-footer">
+      <span>Layout (Không gian vẽ)</span>
+      <button class="sheet-done-btn" id="btnCloseLayoutSheet">✓</button>
+    </div>
+  </div>
+</div>
+
 <div class="loader-overlay" id="loaderOverlay">
   <div class="spinner"></div>
   <div id="loaderText">Đang giải mã hình học 3D STEP...</div>
@@ -369,7 +502,37 @@ if ('launchQueue' in window) {
 }
 
 let currentMode = '2D'; // '2D' | '3D'
+let currentSourceKind = '2D'; // '2D' (DXF/DWG/Sample2D) | '3D' (STEP/IGES/STL/Sample3D)
+let bgColor = '#0b1120';
+try { bgColor = localStorage.getItem('cadGdBgColor') || '#0b1120'; } catch (ignored) {}
 let darkTheme = true;
+let layouts2D = []; // [{ name, entities }]
+let activeLayoutIdx = 0;
+
+function isDarkHex(hex) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '#0b1120');
+  if (!m) return true;
+  const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) < 140;
+}
+
+function applyBackgroundColor(hex) {
+  bgColor = hex;
+  darkTheme = isDarkHex(hex);
+  try { localStorage.setItem('cadGdBgColor', hex); } catch (ignored) {}
+  document.querySelectorAll('#bgSwatches .bg-swatch[data-bg]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.bg.toLowerCase() === hex.toLowerCase());
+  });
+  const picker = document.getElementById('customBgPicker');
+  if (picker && /^#[0-9a-f]{6}$/i.test(hex)) picker.value = hex;
+  if (scene3D) {
+    scene3D.background = new THREE.Color(hex).convertSRGBToLinear();
+    updateGrid3D();
+    if (currentSourceKind === '2D' && currentMode === '3D') build2DEntitiesIn3D(false);
+  }
+  render2D();
+}
+darkTheme = isDarkHex(bgColor);
 
 function switchMode(mode) {
   currentMode = mode;
@@ -491,6 +654,9 @@ function loadSampleDrawing2D() {
     [1.6, 1.5, 'NHA DIEU HANH & BLOWER']
   ];
   labels.forEach(([x, y, text]) => entities.push({ type: 'TEXT', x, y, text, height: 0.32, layer: 'GHI_CHU' }));
+  currentSourceKind = '2D';
+  layouts2D = [{ name: 'Model', entities }];
+  activeLayoutIdx = 0;
   finalizeEntities2D();
   zoomExtents();
 }
@@ -581,8 +747,11 @@ function parseDXF(text) {
   });
 
   if (!finalEnts.length) { showToast('Không tìm thấy hình học 2D trong DXF'); return; }
+  currentSourceKind = '2D';
   layers = parsedLayers;
   entities = finalEnts;
+  layouts2D = [{ name: 'Model', entities: finalEnts }];
+  activeLayoutIdx = 0;
   finalizeEntities2D();
   selectedEntity = null; measurePoints = [];
   zoomExtents();
@@ -688,7 +857,6 @@ async function parseDWG(file) {
       });
     }
 
-    const out = [];
     const MAX_PRIMS = 260000;
     const ensureLayer = (name) => {
       const ln = name || '0';
@@ -705,9 +873,9 @@ async function parseDWG(file) {
       ];
     };
 
-    const emitList = (list, tf, parentLayer, parentAci, depth) => {
-      if (!Array.isArray(list) || depth > 4 || out.length >= MAX_PRIMS) return;
-      for (let i = 0; i < list.length && out.length < MAX_PRIMS; i++) {
+    const emitList = (list, tf, parentLayer, parentAci, depth, targetArr) => {
+      if (!Array.isArray(list) || depth > 4 || targetArr.length >= MAX_PRIMS) return;
+      for (let i = 0; i < list.length && targetArr.length < MAX_PRIMS; i++) {
         const e = list[i];
         if (!e || e.isVisible === false) continue;
         const lay = ensureLayer(e.layer && e.layer !== '0' ? e.layer : (parentLayer || '0'));
@@ -717,19 +885,23 @@ async function parseDWG(file) {
         if (e.type === 'LINE' && e.startPoint && e.endPoint) {
           const p1 = txPt(e.startPoint.x, e.startPoint.y, tf);
           const p2 = txPt(e.endPoint.x, e.endPoint.y, tf);
+          const z1 = isFinite(e.startPoint.z) ? e.startPoint.z : 0;
+          const z2 = isFinite(e.endPoint.z) ? e.endPoint.z : 0;
           if (isFinite(p1[0]) && isFinite(p1[1]) && isFinite(p2[0]) && isFinite(p2[1])) {
-            out.push({ type: 'LINE', layer: lay, aci, x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1] });
+            targetArr.push({ type: 'LINE', layer: lay, aci, x1: p1[0], y1: p1[1], z1, x2: p2[0], y2: p2[1], z2 });
           }
         } else if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && Array.isArray(e.vertices) && e.vertices.length > 1) {
           const pts = [];
+          const elev = isFinite(e.elevation) ? e.elevation : 0;
           for (let j = 0; j < e.vertices.length; j++) {
             const v = e.vertices[j];
             const p = txPt(v.x, v.y, tf);
-            if (isFinite(p[0]) && isFinite(p[1])) pts.push(p);
+            const vz = isFinite(v.z) ? v.z : elev;
+            if (isFinite(p[0]) && isFinite(p[1])) pts.push([p[0], p[1], vz]);
           }
           if (pts.length > 1) {
             const closed = Boolean(((e.flag || 0) & 1) || ((e.flag || 0) & 512));
-            out.push({ type: 'POLY', layer: lay, aci, pts, closed });
+            targetArr.push({ type: 'POLY', layer: lay, aci, pts, closed });
           }
         } else if (e.type === 'SPLINE') {
           const rawPts = (Array.isArray(e.fitPoints) && e.fitPoints.length > 1) ? e.fitPoints : e.controlPoints;
@@ -737,22 +909,25 @@ async function parseDWG(file) {
             const pts = [];
             for (let j = 0; j < rawPts.length; j++) {
               const p = txPt(rawPts[j].x, rawPts[j].y, tf);
-              if (isFinite(p[0]) && isFinite(p[1])) pts.push(p);
+              const vz = isFinite(rawPts[j].z) ? rawPts[j].z : 0;
+              if (isFinite(p[0]) && isFinite(p[1])) pts.push([p[0], p[1], vz]);
             }
-            if (pts.length > 1) out.push({ type: 'POLY', layer: lay, aci, pts, closed: Boolean((e.flag || 0) & 1) });
+            if (pts.length > 1) targetArr.push({ type: 'POLY', layer: lay, aci, pts, closed: Boolean((e.flag || 0) & 1) });
           }
         } else if (e.type === 'CIRCLE' && e.center && e.radius > 0) {
           const c = txPt(e.center.x, e.center.y, tf);
           const sc = tf ? Math.abs(tf.sx) : 1;
+          const cz = isFinite(e.center.z) ? e.center.z : 0;
           if (isFinite(c[0]) && isFinite(c[1])) {
-            out.push({ type: 'CIRCLE', layer: lay, aci, cx: c[0], cy: c[1], r: e.radius * sc });
+            targetArr.push({ type: 'CIRCLE', layer: lay, aci, cx: c[0], cy: c[1], cz, r: e.radius * sc });
           }
         } else if (e.type === 'ARC' && e.center && e.radius > 0) {
           const c = txPt(e.center.x, e.center.y, tf);
           const sc = tf ? Math.abs(tf.sx) : 1;
           const rot = tf ? tf.rot : 0;
+          const cz = isFinite(e.center.z) ? e.center.z : 0;
           if (isFinite(c[0]) && isFinite(c[1])) {
-            out.push({ type: 'ARC', layer: lay, aci, cx: c[0], cy: c[1], r: e.radius * sc, startAngle: (e.startAngle || 0) + rot, endAngle: (e.endAngle || 0) + rot });
+            targetArr.push({ type: 'ARC', layer: lay, aci, cx: c[0], cy: c[1], cz, r: e.radius * sc, startAngle: (e.startAngle || 0) + rot, endAngle: (e.endAngle || 0) + rot });
           }
         } else if (e.type === 'ELLIPSE' && e.center && e.majorAxisEndPoint) {
           const c = txPt(e.center.x, e.center.y, tf);
@@ -761,45 +936,74 @@ async function parseDWG(file) {
           const ry = rx * (e.axisRatio || 1);
           const rot = Math.atan2(e.majorAxisEndPoint.y, e.majorAxisEndPoint.x) + (tf ? tf.rot : 0);
           if (isFinite(c[0]) && isFinite(c[1]) && rx > 0 && ry > 0) {
-            out.push({ type: 'ELLIPSE', layer: lay, aci, cx: c[0], cy: c[1], rx, ry, rot, startAngle: e.startAngle || 0, endAngle: e.endAngle || Math.PI * 2 });
+            targetArr.push({ type: 'ELLIPSE', layer: lay, aci, cx: c[0], cy: c[1], rx, ry, rot, startAngle: e.startAngle || 0, endAngle: e.endAngle || Math.PI * 2 });
           }
         } else if (e.type === 'TEXT' && e.startPoint && e.text) {
           const p = txPt(e.startPoint.x, e.startPoint.y, tf);
           const sc = tf ? Math.abs(tf.sy) : 1;
           const txt = cleanMtext(e.text);
           if (txt && isFinite(p[0]) && isFinite(p[1])) {
-            out.push({ type: 'TEXT', layer: lay, aci, x: p[0], y: p[1], text: txt, height: (e.textHeight || 2.5) * sc });
+            targetArr.push({ type: 'TEXT', layer: lay, aci, x: p[0], y: p[1], text: txt, height: (e.textHeight || 2.5) * sc });
           }
         } else if (e.type === 'MTEXT' && e.insertionPoint && e.text) {
           const p = txPt(e.insertionPoint.x, e.insertionPoint.y, tf);
           const sc = tf ? Math.abs(tf.sy) : 1;
           const txt = cleanMtext(e.text);
           if (txt && isFinite(p[0]) && isFinite(p[1])) {
-            out.push({ type: 'MTEXT', layer: lay, aci, x: p[0], y: p[1], text: txt, height: (e.textHeight || 2.5) * sc });
+            targetArr.push({ type: 'MTEXT', layer: lay, aci, x: p[0], y: p[1], text: txt, height: (e.textHeight || 2.5) * sc });
           }
         } else if (e.type === 'DIMENSION' && e.name && blockMap.has(e.name)) {
-          emitList(blockMap.get(e.name), tf, lay, aci, depth + 1);
+          emitList(blockMap.get(e.name), tf, lay, aci, depth + 1, targetArr);
         } else if (e.type === 'INSERT' && e.name && blockMap.has(e.name) && e.insertionPoint) {
           const base = txPt(e.insertionPoint.x, e.insertionPoint.y, tf);
           const rot = (tf ? tf.rot : 0) + (e.rotation || 0);
           const sx = (tf ? tf.sx : 1) * (e.xScale || 1);
           const sy = (tf ? tf.sy : 1) * (e.yScale || 1);
           const childTf = { tx: base[0], ty: base[1], sx, sy, rot, cos: Math.cos(rot), sin: Math.sin(rot) };
-          emitList(blockMap.get(e.name), childTf, lay, aci, depth + 1);
+          emitList(blockMap.get(e.name), childTf, lay, aci, depth + 1, targetArr);
         }
       }
     };
 
-    emitList(db.entities || [], null, '0', 0, 0);
-    if (!out.length) throw new Error('Không tìm thấy hình học 2D trong tệp DWG (có thể tệp chỉ chứa khối 3DSOLID ACIS).');
+    // Extract Model + Paper Space layouts (Layout1, Layout2, ...)
+    const handleToBlock = new Map();
+    if (db.tables && db.tables.BLOCK_RECORD && Array.isArray(db.tables.BLOCK_RECORD.entries)) {
+      db.tables.BLOCK_RECORD.entries.forEach(b => {
+        if (b && b.handle) handleToBlock.set(String(b.handle), b);
+      });
+    }
+    const modelEnts = [];
+    emitList(db.entities || [], null, '0', 0, 0, modelEnts);
 
+    const parsedLayouts = [{ name: 'Model', entities: modelEnts }];
+    if (db.objects && Array.isArray(db.objects.LAYOUT)) {
+      const sortedLayouts = [...db.objects.LAYOUT].sort((a, b) => (a.tabOrder || 0) - (b.tabOrder || 0));
+      sortedLayouts.forEach(layObj => {
+        const lname = layObj && layObj.layoutName ? layObj.layoutName : '';
+        if (!lname || lname === 'Model') return;
+        const btr = handleToBlock.get(String(layObj.paperSpaceTableId || ''));
+        const pEnts = [];
+        if (btr && Array.isArray(btr.entities)) {
+          emitList(btr.entities, null, '0', 0, 0, pEnts);
+        }
+        parsedLayouts.push({ name: lname, entities: pEnts });
+      });
+    }
+
+    if (!modelEnts.length && parsedLayouts.every(l => !l.entities.length)) {
+      throw new Error('Không tìm thấy hình học 2D trong tệp DWG (có thể tệp chỉ chứa khối 3DSOLID ACIS).');
+    }
+
+    currentSourceKind = '2D';
     layers = parsedLayers;
-    entities = out;
+    layouts2D = parsedLayouts;
+    activeLayoutIdx = 0;
+    entities = parsedLayouts[0].entities;
     finalizeEntities2D();
     selectedEntity = null;
     measurePoints = [];
     zoomExtents();
-    showToast(`Đã mở DWG (${out.length.toLocaleString()} đối tượng / ${Object.keys(parsedLayers).length} layer)`);
+    showToast(`Đã mở DWG (${modelEnts.length.toLocaleString()} đối tượng / ${parsedLayouts.length} layout)`);
   } catch (err) {
     showToast(err && err.message ? err.message : 'Lỗi đọc file DWG');
   } finally {
@@ -894,7 +1098,7 @@ function render2D() {
   if (currentMode !== '2D') return;
   const w = canvas.width, h = canvas.height;
   const hw = w * 0.5, hh = h * 0.5, z = camera.zoom, cx = camera.x, cy = camera.y;
-  ctx.fillStyle = darkTheme ? '#0b1120' : '#f8fafc';
+  ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, w, h);
 
   const vMinX = cx - hw / z, vMaxX = cx + hw / z;
@@ -1109,7 +1313,7 @@ function initThreeJS() {
   if (renderer3D) return;
   const cont = document.getElementById('threeContainer');
   scene3D = new THREE.Scene();
-  scene3D.background = new THREE.Color(darkTheme ? 0x0b1120 : 0xf1f5f9);
+  scene3D.background = new THREE.Color(bgColor).convertSRGBToLinear();
 
   camera3D = new THREE.PerspectiveCamera(45, cont.clientWidth / cont.clientHeight, 0.01, 10000);
   camera3D.position.set(4, 3, 5);
@@ -1258,13 +1462,100 @@ function set3DView(view) {
   else if (view === 'back') camera3D.position.set(center.x, center.y, center.z - dist);
   else if (view === 'left') camera3D.position.set(center.x - dist, center.y, center.z);
   else if (view === 'right') camera3D.position.set(center.x + dist, center.y, center.z);
-  else if (view === 'top') {
-    camera3D.position.set(center.x, center.y + dist, center.z + 0.001);
-  } else {
-    camera3D.position.set(center.x + dist * 0.75, center.y + dist * 0.6, center.z + dist * 0.85);
-  }
+  else if (view === 'top') camera3D.position.set(center.x, center.y + dist, center.z + 0.001);
+  else if (view === 'bottom') camera3D.position.set(center.x, center.y - dist, center.z + 0.001);
+  else if (view === 'sw') camera3D.position.set(center.x - dist * 0.72, center.y + dist * 0.58, center.z + dist * 0.72);
+  else if (view === 'se' || view === 'iso') camera3D.position.set(center.x + dist * 0.72, center.y + dist * 0.58, center.z + dist * 0.72);
+  else if (view === 'ne') camera3D.position.set(center.x + dist * 0.72, center.y + dist * 0.58, center.z - dist * 0.72);
+  else if (view === 'nw') camera3D.position.set(center.x - dist * 0.72, center.y + dist * 0.58, center.z - dist * 0.72);
+  else camera3D.position.set(center.x + dist * 0.75, center.y + dist * 0.6, center.z + dist * 0.85);
   controls3D.target.copy(center);
   controls3D.update();
+}
+
+// Project current 2D DWG/DXF entities into Three.js 3D Wireframe space so user can orbit in 3D ISO
+function build2DEntitiesIn3D(resetCam = true) {
+  switchMode('3D');
+  clear3DScene();
+  if (!entities.length) return;
+  if (entities[0].minX === undefined) finalizeEntities2D();
+
+  // Compute robust center to avoid float32 jitter on large CAD coordinates
+  const xs = [], ys = [];
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (layers[e.layer] && !layers[e.layer].visible) continue;
+    if (isFinite(e.minX) && isFinite(e.maxX)) {
+      xs.push((e.minX + e.maxX) * 0.5);
+      ys.push((e.minY + e.maxY) * 0.5);
+    }
+  }
+  if (!xs.length) return;
+  xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
+  const lo = Math.floor(xs.length * 0.01), hi = Math.min(xs.length - 1, Math.ceil(xs.length * 0.99));
+  const ox = (xs[lo] + xs[hi]) * 0.5, oy = (ys[lo] + ys[hi]) * 0.5;
+  const span = Math.max(xs[hi] - xs[lo], ys[hi] - ys[lo], 1);
+  const lim = span * 2.5;
+
+  const colorSegs = new Map();
+  const pushSeg = (col, x1, y1, z1, x2, y2, z2) => {
+    const dx1 = x1 - ox, dy1 = y1 - oy, dx2 = x2 - ox, dy2 = y2 - oy;
+    if (Math.abs(dx1) > lim || Math.abs(dy1) > lim || Math.abs(dx2) > lim || Math.abs(dy2) > lim) return;
+    let arr = colorSegs.get(col);
+    if (!arr) { arr = []; colorSegs.set(col, arr); }
+    // Map CAD (X, Y, Z) -> Three.js (X, Z_elev, -Y) so Top view matches 2D plan
+    arr.push(dx1, z1 || 0, -dy1, dx2, z2 || 0, -dy2);
+  };
+
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (layers[e.layer] && !layers[e.layer].visible) continue;
+    const col = getColor(e.aci, e.layer);
+    if (e.type === 'LINE') {
+      pushSeg(col, e.x1, e.y1, e.z1 || 0, e.x2, e.y2, e.z2 || 0);
+    } else if (e.type === 'POLY' && e.pts && e.pts.length > 1) {
+      for (let j = 0; j < e.pts.length - 1; j++) {
+        pushSeg(col, e.pts[j][0], e.pts[j][1], e.pts[j][2] || 0, e.pts[j+1][0], e.pts[j+1][1], e.pts[j+1][2] || 0);
+      }
+      if (e.closed) {
+        const last = e.pts[e.pts.length - 1];
+        pushSeg(col, last[0], last[1], last[2] || 0, e.pts[0][0], e.pts[0][1], e.pts[0][2] || 0);
+      }
+    } else if (e.type === 'CIRCLE' && e.r > 0) {
+      const segs = 28;
+      for (let k = 0; k < segs; k++) {
+        const a1 = (k / segs) * Math.PI * 2, a2 = ((k + 1) / segs) * Math.PI * 2;
+        pushSeg(col, e.cx + Math.cos(a1) * e.r, e.cy + Math.sin(a1) * e.r, e.cz || 0,
+                     e.cx + Math.cos(a2) * e.r, e.cy + Math.sin(a2) * e.r, e.cz || 0);
+      }
+    } else if (e.type === 'ARC' && e.r > 0) {
+      let a0 = e.startAngle || 0, a1 = e.endAngle || 0;
+      if (a1 < a0) a1 += Math.PI * 2;
+      const segs = 16;
+      for (let k = 0; k < segs; k++) {
+        const t1 = a0 + (a1 - a0) * (k / segs), t2 = a0 + (a1 - a0) * ((k + 1) / segs);
+        pushSeg(col, e.cx + Math.cos(t1) * e.r, e.cy + Math.sin(t1) * e.r, e.cz || 0,
+                     e.cx + Math.cos(t2) * e.r, e.cy + Math.sin(t2) * e.r, e.cz || 0);
+      }
+    }
+  }
+
+  colorSegs.forEach((arr, col) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    const mat = new THREE.LineBasicMaterial({
+      color: new THREE.Color(col).convertSRGBToLinear(),
+      clippingPlanes: getActiveClipPlanes()
+    });
+    const ls = new THREE.LineSegments(geo, mat);
+    modelGroup3D.add(ls);
+    registerPart3D(`Nét màu ${col}`, col, ls);
+  });
+
+  if (resetCam) {
+    fitCameraTo3D();
+    set3DView('sw');
+  }
 }
 
 function getActiveClipPlanes() {
@@ -1528,6 +1819,7 @@ function loadSample3DTank() {
 }
 
 async function parseStepOrIges(file, ext) {
+  currentSourceKind = '3D';
   switchMode('3D');
   const loader = document.getElementById('loaderOverlay');
   loader.style.display = 'flex';
@@ -1648,6 +1940,7 @@ async function parseStepOrIges(file, ext) {
 }
 
 function parseSTL(buffer) {
+  currentSourceKind = '3D';
   switchMode('3D');
   clear3DScene();
   const u8 = new Uint8Array(buffer);
@@ -1905,17 +2198,137 @@ document.getElementById('btnSectionReset').onclick = resetSectionControls;
 document.getElementById('btn3DFit').onclick = fitCameraTo3D;
 
 // 2D & Common Toolbar actions
-['toolPan', 'toolDist', 'toolArea'].forEach(id => {
+['toolDist', 'toolArea'].forEach(id => {
   document.getElementById(id).onclick = () => {
-    document.querySelectorAll('#toolbar2D .tool-btn').forEach(b => b.classList.remove('active'));
     const btn = document.getElementById(id);
-    btn.classList.add('active');
-    activeTool = btn.dataset.tool;
-    measurePoints = [];
-    document.getElementById('hudMeasure').style.display = activeTool === 'pan' ? 'none' : 'flex';
+    const wasActive = btn.classList.contains('active');
+    document.querySelectorAll('#toolbar2D .tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+    if (wasActive) {
+      activeTool = 'pan';
+      measurePoints = [];
+      document.getElementById('hudMeasure').style.display = 'none';
+    } else {
+      btn.classList.add('active');
+      activeTool = btn.dataset.tool;
+      measurePoints = [];
+      document.getElementById('hudMeasure').style.display = 'flex';
+      document.getElementById('measureText').textContent = activeTool === 'dist' ? 'Chạm 2 điểm để đo dài...' : 'Chạm >= 3 điểm để đo diện tích...';
+    }
     render2D();
   };
 });
+
+// Layout Tools Sheet (Model / Layout1 / Layout2)
+function renderLayoutSheet() {
+  const list = document.getElementById('layoutList');
+  if (!layouts2D.length) layouts2D = [{ name: 'Model', entities }];
+  list.innerHTML = layouts2D.map((lay, idx) => `
+    <button class="layout-pill ${idx === activeLayoutIdx ? 'active' : ''}" data-lay-idx="${idx}">
+      <span>${lay.name}</span>
+      <small>${lay.entities.length.toLocaleString()} đối tượng</small>
+    </button>
+  `).join('');
+  list.querySelectorAll('.layout-pill').forEach(btn => {
+    btn.onclick = () => {
+      const idx = parseInt(btn.dataset.layIdx, 10);
+      activeLayoutIdx = idx;
+      entities = layouts2D[idx].entities;
+      finalizeEntities2D();
+      selectedEntity = null;
+      measurePoints = [];
+      renderLayoutSheet();
+      if (currentMode === '3D' && currentSourceKind === '2D') {
+        build2DEntitiesIn3D(true);
+      } else {
+        zoomExtents();
+      }
+      if (!entities.length) showToast(`Trang ${layouts2D[idx].name} chưa có đối tượng riêng.`);
+    };
+  });
+}
+
+document.getElementById('btnLayouts').onclick = () => {
+  renderLayoutSheet();
+  document.getElementById('layoutSheet').classList.add('open');
+};
+document.getElementById('btnCloseLayoutSheet').onclick = () => document.getElementById('layoutSheet').classList.remove('open');
+document.getElementById('layoutSheet').onclick = (e) => {
+  if (e.target.id === 'layoutSheet') document.getElementById('layoutSheet').classList.remove('open');
+};
+
+// View Mode Sheet (Background colors + 10-angle View Cube + 2D/3D Wireframe/3D Solid)
+function syncViewModeSheetUI() {
+  document.querySelectorAll('#bgSwatches .bg-swatch[data-bg]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.bg.toLowerCase() === bgColor.toLowerCase());
+  });
+  const is2D = currentMode === '2D';
+  const is3DWire = currentMode === '3D' && (currentSourceKind === '2D' || shadingMode3D === 'wireframe');
+  const is3DSolid = currentMode === '3D' && currentSourceKind === '3D' && shadingMode3D !== 'wireframe';
+  document.getElementById('vmTab2D').classList.toggle('active', is2D);
+  document.getElementById('vmTab3DWire').classList.toggle('active', is3DWire);
+  document.getElementById('vmTab3DSolid').classList.toggle('active', is3DSolid);
+}
+
+document.getElementById('btnViewMode').onclick = () => {
+  syncViewModeSheetUI();
+  document.getElementById('viewModeSheet').classList.add('open');
+};
+document.getElementById('btnCloseViewMode').onclick = () => document.getElementById('viewModeSheet').classList.remove('open');
+document.getElementById('viewModeSheet').onclick = (e) => {
+  if (e.target.id === 'viewModeSheet') document.getElementById('viewModeSheet').classList.remove('open');
+};
+
+document.querySelectorAll('#bgSwatches .bg-swatch[data-bg]').forEach(btn => {
+  btn.onclick = () => applyBackgroundColor(btn.dataset.bg);
+});
+document.getElementById('customBgPicker').oninput = (e) => applyBackgroundColor(e.target.value);
+
+document.querySelectorAll('#viewCubeGrid .vc-btn[data-cube]').forEach(btn => {
+  btn.onclick = () => {
+    const view = btn.dataset.cube;
+    if (currentMode === '2D') {
+      build2DEntitiesIn3D(true);
+    }
+    set3DView(view);
+    syncViewModeSheetUI();
+  };
+});
+
+document.getElementById('vmTab2D').onclick = () => {
+  if (currentSourceKind === '3D') {
+    shadingMode3D = 'wireframe';
+    applyShadingMode3D();
+    set3DView('top');
+    showToast('Đang ở mô hình 3D STEP — đã chuyển góc nhìn Bằng (Top) + Khung dây');
+  } else {
+    switchMode('2D');
+    zoomExtents();
+  }
+  syncViewModeSheetUI();
+};
+
+document.getElementById('vmTab3DWire').onclick = () => {
+  if (currentSourceKind === '2D') {
+    build2DEntitiesIn3D(true);
+  } else {
+    switchMode('3D');
+    shadingMode3D = 'wireframe';
+    applyShadingMode3D();
+  }
+  syncViewModeSheetUI();
+};
+
+document.getElementById('vmTab3DSolid').onclick = () => {
+  if (currentSourceKind === '2D') {
+    build2DEntitiesIn3D(true);
+    showToast('Bản vẽ 2D DWG/DXF hiển thị ở chế độ 3D Khung dây');
+  } else {
+    switchMode('3D');
+    shadingMode3D = 'solid';
+    applyShadingMode3D();
+  }
+  syncViewModeSheetUI();
+};
 
 document.getElementById('btnClearMeasure').onclick = () => {
   measurePoints = [];
@@ -1971,15 +2384,7 @@ document.getElementById('btnLayers').onclick = () => {
 
 document.getElementById('btnCloseDrawer').onclick = () => document.getElementById('drawerBackdrop').classList.remove('open');
 document.getElementById('btnExtents').onclick = zoomExtents;
-document.getElementById('btnSample3D').onclick = loadSample3DTank;
-document.getElementById('btnTheme').onclick = () => {
-  darkTheme = !darkTheme;
-  if (scene3D) {
-    scene3D.background = new THREE.Color(darkTheme ? 0x0b1120 : 0xf1f5f9);
-    updateGrid3D();
-  }
-  render2D();
-};
+document.getElementById('btnSample3D').onclick = () => { currentSourceKind = '3D'; loadSample3DTank(); };
 document.getElementById('btnOpen').onclick = () => {
   if (window.AndroidBridge && typeof window.AndroidBridge.openFilePicker === 'function') {
     window.AndroidBridge.openFilePicker();
@@ -2021,6 +2426,7 @@ document.getElementById('fileInput').onchange = (e) => {
 
 window.addEventListener('resize', () => { resizeCanvas(); onResize3D(); });
 resizeCanvas();
+applyBackgroundColor(bgColor);
 loadSampleDrawing2D();
 </script>
 </body>
