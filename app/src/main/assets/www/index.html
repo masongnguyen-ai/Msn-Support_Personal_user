@@ -38,31 +38,38 @@
       padding-top: var(--safe-top); padding-bottom: var(--safe-bottom);
     }
     .topbar {
-      height: 52px; background: var(--bg-panel); border-bottom: 1px solid var(--border);
+      height: 50px; background: #14171d; border-bottom: 1px solid #262b35;
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 10px; gap: 8px; z-index: 30;
     }
     .brand { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
     .mode-pill {
-      font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
-      background: rgba(56,189,248,0.18); color: var(--accent); border: 1px solid rgba(56,189,248,0.45);
+      font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
+      background: rgba(56,189,248,0.16); color: var(--accent); border: 1px solid rgba(56,189,248,0.4);
       white-space: nowrap;
     }
     .mode-pill.is-3d {
-      background: rgba(245,158,11,0.18); color: var(--warning); border-color: rgba(245,158,11,0.45);
+      background: rgba(245,158,11,0.16); color: var(--warning); border-color: rgba(245,158,11,0.4);
     }
     .file-title {
-      font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-size: 14px; font-weight: 600; color: #f8fafc;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .top-actions { display: flex; align-items: center; gap: 4px; }
     .btn {
       background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border);
-      border-radius: 8px; padding: 7px 10px; font-size: 12px; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+      border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer;
     }
-    .btn:active { transform: scale(0.97); }
-    .btn-primary { background: var(--accent-dark); border-color: var(--accent); color: #fff; }
-    .btn-icon { padding: 7px 9px; }
+    .btn:active { transform: scale(0.96); }
+    .btn-primary { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
+    .top-icon-btn {
+      width: 36px; height: 36px; border-radius: 8px; background: transparent;
+      border: 1px solid transparent; color: #e2e8f0;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .top-icon-btn:active { background: rgba(255,255,255,0.1); }
+    .top-icon-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; }
 
     .viewport-wrap {
       position: relative; flex: 1; width: 100%; overflow: hidden; touch-action: none;
@@ -87,7 +94,7 @@
       padding: 5px 10px; font-size: 11px; font-weight: 700;
       display: none; align-items: center; gap: 8px;
     }
-    .hud-measure.in-3d { top: 78px; }
+    .hud-measure.in-3d { top: 44px; }
     .hud-measure button {
       background: rgba(0,0,0,0.28); border: none; color: #fff;
       border-radius: 5px; padding: 2px 7px; font-size: 11px; font-weight: 700;
@@ -216,76 +223,97 @@
       border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
 
-    /* Bottom Sheets: View Mode & Layout Tools */
+    /* Bottom Sheets: View Mode & Layout Tools (Compact reference design) */
     .sheet-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 45;
+      position: fixed; inset: 0; background: transparent; z-index: 45;
       display: none; align-items: flex-end; justify-content: center;
     }
     .sheet-backdrop.open { display: flex; }
     .sheet-panel {
-      width: 100%; max-width: 540px; background: #1e222b; color: #f1f5f9;
-      border-top: 1px solid #334155; border-radius: 18px 18px 0 0;
-      padding: 14px 16px calc(12px + var(--safe-bottom));
-      box-shadow: 0 -10px 30px rgba(0,0,0,0.5);
+      width: 100%; max-width: 540px; background: #26282e; color: #f1f5f9;
+      border-top: 1px solid rgba(255,255,255,0.08); border-radius: 20px 20px 0 0;
+      padding: 16px 18px calc(10px + var(--safe-bottom));
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.55);
     }
-    .sheet-label { font-size: 12px; color: #94a3b8; font-weight: 600; margin-bottom: 10px; }
+    .sheet-label { font-size: 13px; color: #9ca3af; font-weight: 500; margin-bottom: 12px; }
     .bg-swatches {
-      display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 14px;
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 16px;
     }
     .bg-swatch {
-      height: 40px; border-radius: 9px; border: 2px solid rgba(148,163,184,0.35);
+      aspect-ratio: 1 / 1; max-height: 48px; width: 100%; border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.14);
       cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center;
     }
-    .bg-swatch.active { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,0.35); }
+    .bg-swatch.active { border: 2.5px solid #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.35); }
     .bg-picker-wrap {
-      background: #2b313e; color: #e2e8f0; font-size: 16px; overflow: hidden;
+      background: #363942; color: #cbd5e1; overflow: hidden;
     }
+    .bg-picker-wrap svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; }
     .bg-picker-wrap input[type="color"] {
       position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
     }
-    .sheet-divider { height: 1px; background: rgba(148,163,184,0.2); margin: 12px 0; }
-    .view-cube-grid {
-      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px;
+    .sheet-divider { height: 1px; background: rgba(255,255,255,0.12); margin: 14px 0; }
+    .view-cube-wrap {
+      display: grid; grid-template-columns: 3fr 28px 2fr; align-items: center; gap: 4px; margin-bottom: 14px;
     }
+    .view-cube-left { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .view-cube-right { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .view-cube-sep {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; color: #9ca3af; height: 100%;
+    }
+    .view-cube-sep .sep-line { width: 1.5px; height: 14px; background: rgba(255,255,255,0.22); border-radius: 2px; }
+    .view-cube-sep svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
     .vc-btn {
-      background: #262b36; border: 1px solid transparent; border-radius: 8px;
-      color: #cbd5e1; padding: 6px 2px; display: flex; flex-direction: column;
-      align-items: center; gap: 3px; font-size: 10px; font-weight: 600; cursor: pointer;
+      background: transparent; border: 1px solid transparent; border-radius: 8px;
+      color: #9ca3af; padding: 5px 2px; display: flex; flex-direction: column;
+      align-items: center; gap: 2px; font-size: 9px; font-weight: 600; cursor: pointer;
     }
     .vc-btn:active, .vc-btn.active {
-      background: rgba(56,189,248,0.18); border-color: #38bdf8; color: #38bdf8;
+      background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.6); color: #3b82f6;
     }
-    .vc-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .vc-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+    .vm-extras-row {
+      display: none; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px;
+    }
+    .vm-extras-row.show { display: flex; }
+    .vm-mini-toggle {
+      background: #333640; color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px; padding: 4px 11px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .vm-mini-toggle.active {
+      background: rgba(59,130,246,0.22); border-color: #3b82f6; color: #60a5fa;
+    }
     .view-mode-tabs {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px;
     }
     .vm-tab {
-      background: #262b36; border: 1px solid transparent; border-radius: 9px;
-      color: #94a3b8; padding: 8px 4px; display: flex; flex-direction: column;
-      align-items: center; gap: 4px; font-size: 11px; font-weight: 600; cursor: pointer;
+      background: transparent; border: none; border-radius: 9px;
+      color: #9ca3af; padding: 6px 4px; display: flex; flex-direction: column;
+      align-items: center; gap: 5px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
-    .vm-tab svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; }
-    .vm-tab.active {
-      background: rgba(56,189,248,0.16); border-color: #38bdf8; color: #38bdf8;
-    }
+    .vm-tab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+    .vm-tab.active { color: #3b82f6; }
     .sheet-footer {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(148,163,184,0.18);
-      font-size: 14px; font-weight: 700; color: #cbd5e1;
+      position: relative; display: flex; align-items: center; justify-content: center;
+      margin-top: 12px; padding: 8px 0 2px;
+      font-size: 15px; font-weight: 700; color: #d1d5db;
     }
     .sheet-done-btn {
-      background: transparent; border: none; color: #38bdf8;
-      font-size: 18px; font-weight: 800; padding: 4px 10px; cursor: pointer;
+      position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+      background: transparent; border: none; color: #3b82f6;
+      padding: 6px 8px; cursor: pointer; display: inline-flex; align-items: center;
     }
-    .layout-list { display: flex; flex-direction: column; gap: 8px; max-height: 42vh; overflow-y: auto; }
+    .sheet-done-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2.6; }
+    .layout-list { display: flex; flex-direction: column; gap: 9px; max-height: 44vh; overflow-y: auto; }
     .layout-pill {
-      width: 100%; text-align: left; padding: 12px 14px; border-radius: 10px;
-      background: #2a2f3a; border: 1px solid transparent; color: #cbd5e1;
-      font-size: 14px; font-weight: 600; cursor: pointer;
+      width: 100%; text-align: left; padding: 13px 16px; border-radius: 10px;
+      background: #33363f; border: none; color: #9ca3af;
+      font-size: 15px; font-weight: 500; cursor: pointer;
       display: flex; align-items: center; justify-content: space-between;
     }
     .layout-pill.active {
-      background: #0284c7; color: #ffffff; border-color: #38bdf8;
+      background: #1d6bf3; color: #ffffff; font-weight: 600;
     }
     .layout-pill small { opacity: 0.78; font-weight: 500; font-size: 11px; }
   </style>
@@ -304,8 +332,12 @@
     <div class="top-actions">
       <input type="file" id="fileInput" accept=".dxf,.dwg,.step,.stp,.iges,.igs,.stl" hidden />
       <button class="btn btn-primary" id="btnOpen">Mở file</button>
-      <button class="btn btn-icon" id="btnSample3D" title="Xem thử mô hình 3D Bồn khuấy">3D Mẫu</button>
-      <button class="btn btn-icon" id="btnViewMode" title="Màu nền và Chế độ xem">Xem</button>
+      <button class="top-icon-btn" id="btnTopFit" title="Vừa khung">
+        <svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+      </button>
+      <button class="top-icon-btn" id="btnSample3D" title="Xem thử mô hình 3D Mẫu">
+        <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+      </button>
     </div>
   </header>
 
@@ -315,16 +347,6 @@
     <canvas id="magnifier" width="116" height="116"></canvas>
 
     <div class="hud-coords" id="hudCoords">X: 0.00  Y: 0.00 | Zoom: 100%</div>
-    <div class="view-presets-3d" id="viewPresets3D">
-      <button class="vp-chip" data-view="iso">ISO</button>
-      <button class="vp-chip" data-view="front">Trước</button>
-      <button class="vp-chip" data-view="back">Sau</button>
-      <button class="vp-chip" data-view="left">Trái</button>
-      <button class="vp-chip" data-view="right">Phải</button>
-      <button class="vp-chip" data-view="top">Trên</button>
-      <button class="vp-chip active" id="btnToggleEdges">Cạnh</button>
-      <button class="vp-chip active" id="btnToggleGrid">Lưới</button>
-    </div>
     <div class="hud-measure" id="hudMeasure">
       <span id="measureText">L = 0.00 m</span>
       <button id="btnClearMeasure">Xóa</button>
@@ -358,9 +380,17 @@
 
   <!-- 2D Toolbar -->
   <nav class="toolbar" id="toolbar2D">
+    <button class="tool-btn" id="btnViewMode2D">
+      <svg viewBox="0 0 24 24"><path d="M12 3l9 5v8l-9 5-9-5V8l9-5z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>
+      <span>View Mode</span>
+    </button>
     <button class="tool-btn" id="btnLayouts">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
       <span>Layout</span>
+    </button>
+    <button class="tool-btn" id="btnLayers">
+      <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      <span>Layer</span>
     </button>
     <button class="tool-btn" data-tool="dist" id="toolDist">
       <svg viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></svg>
@@ -370,37 +400,29 @@
       <svg viewBox="0 0 24 24"><polygon points="3 6 9 3 21 7 18 20 5 18 3 6"/></svg>
       <span>Diện tích</span>
     </button>
-    <button class="tool-btn" id="btnLayers">
-      <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-      <span>Layer</span>
-    </button>
-    <button class="tool-btn" id="btnExtents">
-      <svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-      <span>Vừa khung</span>
-    </button>
   </nav>
 
   <!-- 3D STEP Toolbar -->
   <nav class="toolbar" id="toolbar3D" style="display:none;">
-    <button class="tool-btn" id="btn3DParts">
-      <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-      <span>Chi tiết</span>
-    </button>
-    <button class="tool-btn" id="btn3DShading">
-      <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-      <span id="lbl3DShading">Đặc</span>
+    <button class="tool-btn" id="btnViewMode3D">
+      <svg viewBox="0 0 24 24"><path d="M12 3l9 5v8l-9 5-9-5V8l9-5z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>
+      <span>View Mode</span>
     </button>
     <button class="tool-btn" id="btn3DSection">
       <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="8 8 12 4 16 8"/><polyline points="16 16 12 20 8 16"/></svg>
       <span>Mặt cắt</span>
     </button>
+    <button class="tool-btn" id="btn3DParts">
+      <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      <span>Chi tiết</span>
+    </button>
     <button class="tool-btn" id="btn3DMeasure">
       <svg viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/></svg>
       <span>Đo 3D</span>
     </button>
-    <button class="tool-btn" id="btn3DFit">
-      <svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-      <span>Vừa khung</span>
+    <button class="tool-btn" id="btn3DLayout">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+      <span>Layout</span>
     </button>
   </nav>
 </div>
@@ -418,48 +440,64 @@
 <!-- View Mode Bottom Sheet -->
 <div class="sheet-backdrop" id="viewModeSheet">
   <div class="sheet-panel">
-    <div class="sheet-label">Màu nền (Background color)</div>
+    <div class="sheet-label">Background color</div>
     <div class="bg-swatches" id="bgSwatches">
       <button class="bg-swatch" data-bg="#ffffff" style="background:#ffffff;" title="Trắng"></button>
-      <button class="bg-swatch" data-bg="#0b1120" style="background:#0b1120;" title="Đen"></button>
-      <button class="bg-swatch" data-bg="#9ca3af" style="background:#9ca3af;" title="Xám"></button>
-      <button class="bg-swatch" data-bg="#1e3a8a" style="background:#1e3a8a;" title="Xanh dương"></button>
+      <button class="bg-swatch" data-bg="#000000" style="background:#000000;" title="Đen"></button>
+      <button class="bg-swatch" data-bg="#a1a1aa" style="background:#a1a1aa;" title="Xám"></button>
+      <button class="bg-swatch" data-bg="#2b329b" style="background:#2b329b;" title="Xanh dương"></button>
       <button class="bg-swatch" data-bg="#fef9c3" style="background:#fef9c3;" title="Vàng kem"></button>
       <label class="bg-swatch bg-picker-wrap" title="Tự chọn màu nền">
-        <span>✎</span>
+        <svg viewBox="0 0 24 24"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
         <input type="color" id="customBgPicker" value="#fef9c3" />
       </label>
     </div>
     <div class="sheet-divider"></div>
-    <div class="view-cube-grid" id="viewCubeGrid">
-      <button class="vc-btn" data-cube="top"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="5" width="14" height="5" fill="currentColor" opacity="0.45"/></svg><span>Trên</span></button>
-      <button class="vc-btn" data-cube="bottom"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="14" width="14" height="5" fill="currentColor" opacity="0.45"/></svg><span>Dưới</span></button>
-      <button class="vc-btn" data-cube="front"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor" opacity="0.25"/></svg><span>Trước</span></button>
-      <button class="vc-btn" data-cube="sw"><svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg><span>SW ISO</span></button>
-      <button class="vc-btn" data-cube="se"><svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg><span>SE ISO</span></button>
-      <button class="vc-btn" data-cube="left"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="5" width="5" height="14" fill="currentColor" opacity="0.45"/></svg><span>Trái</span></button>
-      <button class="vc-btn" data-cube="right"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="14" y="5" width="5" height="14" fill="currentColor" opacity="0.45"/></svg><span>Phải</span></button>
-      <button class="vc-btn" data-cube="back"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" stroke-dasharray="3 2"/></svg><span>Sau</span></button>
-      <button class="vc-btn" data-cube="ne"><svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8" stroke-dasharray="2 2"/><polyline points="3 8 12 13 21 8"/></svg><span>NE ISO</span></button>
-      <button class="vc-btn" data-cube="nw"><svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8" stroke-dasharray="2 2"/><polyline points="3 8 12 13 21 8"/></svg><span>NW ISO</span></button>
+    <div class="view-cube-wrap" id="viewCubeGrid">
+      <div class="view-cube-left">
+        <button class="vc-btn" data-cube="top" title="Trên"><svg viewBox="0 0 24 24"><path d="M5 7h11v11H5z"/><path d="M5 7l4-3h11l-4 3z" fill="currentColor" opacity="0.55"/><path d="M16 7l4-3v11l-4 3"/></svg><span>Top</span></button>
+        <button class="vc-btn" data-cube="bottom" title="Dưới"><svg viewBox="0 0 24 24"><path d="M5 7h11v11H5z" stroke-dasharray="2 1.5"/><path d="M5 18l4-3h11l-4 3z" fill="currentColor" opacity="0.55"/><path d="M16 7l4-3v11l-4 3"/></svg><span>Bottom</span></button>
+        <button class="vc-btn" data-cube="front" title="Trước"><svg viewBox="0 0 24 24"><path d="M5 7h11v11H5z" fill="currentColor" opacity="0.55"/><path d="M5 7l4-3h11v11l-4 3"/></svg><span>Front</span></button>
+        <button class="vc-btn" data-cube="left" title="Trái"><svg viewBox="0 0 24 24"><path d="M5 7h11v11H5z"/><path d="M5 7l4-3v11l-4 3z" fill="currentColor" opacity="0.55"/><path d="M9 4h11v11l-4 3"/></svg><span>Left</span></button>
+        <button class="vc-btn" data-cube="right" title="Phải"><svg viewBox="0 0 24 24"><path d="M5 7h11v11H5z"/><path d="M16 7l4-3v11l-4 3z" fill="currentColor" opacity="0.55"/><path d="M5 7l4-3h11"/></svg><span>Right</span></button>
+        <button class="vc-btn" data-cube="back" title="Sau"><svg viewBox="0 0 24 24"><path d="M9 4h11v11H9z" fill="currentColor" opacity="0.4"/><path d="M5 7h11v11H5z"/><path d="M5 7l4-3M16 7l4-3M16 18l4-3"/></svg><span>Back</span></button>
+      </div>
+      <div class="view-cube-sep">
+        <div class="sep-line"></div>
+        <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        <div class="sep-line"></div>
+      </div>
+      <div class="view-cube-right">
+        <button class="vc-btn" data-cube="sw" title="SW ISO"><svg viewBox="0 0 24 24"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5"/><polygon points="4 7.5 12 12 12 21 4 16.5" fill="currentColor" opacity="0.5"/><polyline points="12 12 20 7.5"/></svg><span>SW ISO</span></button>
+        <button class="vc-btn" data-cube="se" title="SE ISO"><svg viewBox="0 0 24 24"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5"/><polygon points="20 7.5 12 12 12 21 20 16.5" fill="currentColor" opacity="0.5"/><polyline points="4 7.5 12 12"/></svg><span>SE ISO</span></button>
+        <button class="vc-btn" data-cube="ne" title="NE ISO"><svg viewBox="0 0 24 24"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5" stroke-dasharray="2.5 1.5"/><polygon points="12 3 20 7.5 12 12 4 7.5" fill="currentColor" opacity="0.35"/></svg><span>NE ISO</span></button>
+        <button class="vc-btn" data-cube="nw" title="NW ISO"><svg viewBox="0 0 24 24"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5" stroke-dasharray="2.5 1.5"/><polyline points="4 7.5 12 12 20 7.5"/><line x1="12" y1="12" x2="12" y2="21"/></svg><span>NW ISO</span></button>
+      </div>
+    </div>
+    <div class="vm-extras-row" id="vmExtras3D">
+      <button class="vm-mini-toggle" id="btnToggleXray">X-Ray</button>
+      <button class="vm-mini-toggle active" id="btnToggleEdges">Đường cạnh</button>
+      <button class="vm-mini-toggle active" id="btnToggleGrid">Lưới sàn</button>
     </div>
     <div class="view-mode-tabs">
       <button class="vm-tab" id="vmTab2D">
         <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>
-        <span>2D Phẳng</span>
+        <span>2D Wireframe</span>
       </button>
       <button class="vm-tab" id="vmTab3DWire">
-        <svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>
-        <span>3D Khung dây</span>
+        <svg viewBox="0 0 24 24"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5"/><polyline points="4 7.5 12 12 20 7.5"/><line x1="12" y1="12" x2="12" y2="21"/></svg>
+        <span>3D Wireframe</span>
       </button>
       <button class="vm-tab" id="vmTab3DSolid">
-        <svg viewBox="0 0 24 24"><polygon points="12 3 21 8 21 16 12 21 3 16 3 8" fill="currentColor" opacity="0.3"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>
-        <span>3D Khối đặc</span>
+        <svg viewBox="0 0 24 24"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5" fill="currentColor" opacity="0.35"/><polyline points="4 7.5 12 12 20 7.5"/><line x1="12" y1="12" x2="12" y2="21"/></svg>
+        <span>3D Solid</span>
       </button>
     </div>
     <div class="sheet-footer">
-      <span>Chế độ xem</span>
-      <button class="sheet-done-btn" id="btnCloseViewMode">✓</button>
+      <span>View Mode</span>
+      <button class="sheet-done-btn" id="btnCloseViewMode" aria-label="Xong">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </button>
     </div>
   </div>
 </div>
@@ -469,8 +507,10 @@
   <div class="sheet-panel">
     <div class="layout-list" id="layoutList"></div>
     <div class="sheet-footer">
-      <span>Layout (Không gian vẽ)</span>
-      <button class="sheet-done-btn" id="btnCloseLayoutSheet">✓</button>
+      <span>Layout Tools</span>
+      <button class="sheet-done-btn" id="btnCloseLayoutSheet" aria-label="Xong">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </button>
     </div>
   </div>
 </div>
@@ -546,13 +586,12 @@ function switchMode(mode) {
   hudM.classList.toggle('in-3d', mode === '3D');
 
   if (mode === '3D') {
-    badge.textContent = '3D STEP';
+    badge.textContent = currentSourceKind === '2D' ? '3D CAD' : '3D STEP';
     badge.classList.add('is-3d');
     canvas2d.style.display = 'none';
     cont3d.style.display = 'block';
     tb2d.style.display = 'none';
     tb3d.style.display = 'grid';
-    document.getElementById('viewPresets3D').style.display = 'flex';
     initThreeJS();
     onResize3D();
   } else {
@@ -562,7 +601,6 @@ function switchMode(mode) {
     cont3d.style.display = 'none';
     tb2d.style.display = 'grid';
     tb3d.style.display = 'none';
-    document.getElementById('viewPresets3D').style.display = 'none';
     document.getElementById('sectionBar').style.display = 'none';
     resizeCanvas();
   }
@@ -1447,10 +1485,7 @@ function applyShadingMode3D() {
       obj.visible = edgesVisible3D && !isWire;
     }
   });
-  const lbl = document.getElementById('lbl3DShading');
-  if (lbl) lbl.textContent = isWire ? 'Khung dây' : (isXray ? 'X-Ray' : 'Đặc');
-  const btn = document.getElementById('btn3DShading');
-  if (btn) btn.classList.toggle('active', shadingMode3D !== 'solid');
+  syncViewModeSheetUI();
 }
 
 function set3DView(view) {
@@ -2088,10 +2123,13 @@ window.__onNativeFileReady = async () => {
   }
 };
 
-// 3D View Preset chips & Edge/Grid toggles
-document.querySelectorAll('#viewPresets3D .vp-chip[data-view]').forEach(btn => {
-  btn.onclick = () => set3DView(btn.dataset.view);
-});
+// 3D Extra toggles inside View Mode sheet
+document.getElementById('btnToggleXray').onclick = (e) => {
+  if (currentSourceKind !== '3D') return;
+  shadingMode3D = shadingMode3D === 'xray' ? 'solid' : 'xray';
+  applyShadingMode3D();
+  syncViewModeSheetUI();
+};
 
 document.getElementById('btnToggleEdges').onclick = (e) => {
   edgesVisible3D = !edgesVisible3D;
@@ -2150,14 +2188,6 @@ document.getElementById('btn3DParts').onclick = () => {
   document.getElementById('drawerBackdrop').classList.add('open');
 };
 
-document.getElementById('btn3DShading').onclick = () => {
-  const order = ['solid', 'xray', 'wireframe'];
-  shadingMode3D = order[(order.indexOf(shadingMode3D) + 1) % order.length];
-  applyShadingMode3D();
-  const names = { solid: 'Chế độ khối đặc', xray: 'Chế độ X-Ray (trong suốt)', wireframe: 'Chế độ khung dây' };
-  showToast(names[shadingMode3D]);
-};
-
 document.getElementById('btn3DMeasure').onclick = () => {
   measure3DMode = !measure3DMode;
   measure3DPoints = [];
@@ -2195,7 +2225,10 @@ document.getElementById('btn3DSection').onclick = () => {
 
 document.getElementById('btnSectionReset').onclick = resetSectionControls;
 
-document.getElementById('btn3DFit').onclick = fitCameraTo3D;
+document.getElementById('btnTopFit').onclick = () => {
+  if (currentMode === '3D') fitCameraTo3D();
+  else zoomExtents();
+};
 
 // 2D & Common Toolbar actions
 ['toolDist', 'toolArea'].forEach(id => {
@@ -2247,10 +2280,12 @@ function renderLayoutSheet() {
   });
 }
 
-document.getElementById('btnLayouts').onclick = () => {
+const openLayoutSheet = () => {
   renderLayoutSheet();
   document.getElementById('layoutSheet').classList.add('open');
 };
+document.getElementById('btnLayouts').onclick = openLayoutSheet;
+document.getElementById('btn3DLayout').onclick = openLayoutSheet;
 document.getElementById('btnCloseLayoutSheet').onclick = () => document.getElementById('layoutSheet').classList.remove('open');
 document.getElementById('layoutSheet').onclick = (e) => {
   if (e.target.id === 'layoutSheet') document.getElementById('layoutSheet').classList.remove('open');
@@ -2267,12 +2302,21 @@ function syncViewModeSheetUI() {
   document.getElementById('vmTab2D').classList.toggle('active', is2D);
   document.getElementById('vmTab3DWire').classList.toggle('active', is3DWire);
   document.getElementById('vmTab3DSolid').classList.toggle('active', is3DSolid);
+  const ex = document.getElementById('vmExtras3D');
+  if (ex) ex.classList.toggle('show', currentMode === '3D');
+  const xbtn = document.getElementById('btnToggleXray');
+  if (xbtn) {
+    xbtn.style.display = currentSourceKind === '3D' ? 'inline-block' : 'none';
+    xbtn.classList.toggle('active', shadingMode3D === 'xray');
+  }
 }
 
-document.getElementById('btnViewMode').onclick = () => {
+const openViewModeSheet = () => {
   syncViewModeSheetUI();
   document.getElementById('viewModeSheet').classList.add('open');
 };
+document.getElementById('btnViewMode2D').onclick = openViewModeSheet;
+document.getElementById('btnViewMode3D').onclick = openViewModeSheet;
 document.getElementById('btnCloseViewMode').onclick = () => document.getElementById('viewModeSheet').classList.remove('open');
 document.getElementById('viewModeSheet').onclick = (e) => {
   if (e.target.id === 'viewModeSheet') document.getElementById('viewModeSheet').classList.remove('open');
@@ -2383,7 +2427,6 @@ document.getElementById('btnLayers').onclick = () => {
 };
 
 document.getElementById('btnCloseDrawer').onclick = () => document.getElementById('drawerBackdrop').classList.remove('open');
-document.getElementById('btnExtents').onclick = zoomExtents;
 document.getElementById('btnSample3D').onclick = () => { currentSourceKind = '3D'; loadSample3DTank(); };
 document.getElementById('btnOpen').onclick = () => {
   if (window.AndroidBridge && typeof window.AndroidBridge.openFilePicker === 'function') {

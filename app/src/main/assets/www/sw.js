@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cad-2d-3d-viewer-v2.8.0';
+const CACHE_NAME = 'cad-2d-3d-viewer-v2.9.0';
 const ASSETS = [
   './',
   './index.html',
@@ -29,13 +29,30 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(
-    caches.match(e.request).then((res) => res || fetch(e.request).then((netRes) => {
-      if (netRes && netRes.status === 200) {
-        const clone = netRes.clone();
-        caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
-      }
-      return netRes;
-    }))
-  );
+  const url = new URL(e.request.url);
+  const isCdn = url.hostname.includes('cdn.jsdelivr.net');
+
+  if (isCdn) {
+    // Immutable versioned CDN libraries: Cache-First
+    e.respondWith(
+      caches.match(e.request).then((res) => res || fetch(e.request).then((netRes) => {
+        if (netRes && netRes.status === 200) {
+          const clone = netRes.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
+        }
+        return netRes;
+      }))
+    );
+  } else {
+    // App shell (index.html, manifest.json): Network-First so new versions appear immediately
+    e.respondWith(
+      fetch(e.request).then((netRes) => {
+        if (netRes && netRes.status === 200) {
+          const clone = netRes.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
+        }
+        return netRes;
+      }).catch(() => caches.match(e.request))
+    );
+  }
 });

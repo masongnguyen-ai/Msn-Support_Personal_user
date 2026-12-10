@@ -32,17 +32,17 @@ jobs:
       - name: Prepare APK file
         run: |
           ls -lh app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/debug/app-debug.apk CAD-GD-v2.8.apk
+          cp app/build/outputs/apk/debug/app-debug.apk CAD-GD-v2.9.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CAD-GD-Android-APK-v2.8
-          path: CAD-GD-v2.8.apk
+          name: CAD-GD-Android-APK-v2.9
+          path: CAD-GD-v2.9.apk
 
       - name: Publish Release APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="apk-v2.8-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" CAD-GD-v2.8.apk --title "CAD GD APK v2.8 (Build #${GITHUB_RUN_NUMBER})" --notes "Bo sung bang Che do xem (5 mau nen chuan + ong hut mau tu dong dao tuong phan, 10 goc nhin khoi lap phuong, chuyen 2D Phang / 3D Khung day / 3D Khoi dac cho ca DWG va STEP) va bang Layout Tools (Model / Layout1 / Layout2)."
+          TAG="apk-v2.9-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" CAD-GD-v2.9.apk --title "CAD GD APK v2.9 (Build #${GITHUB_RUN_NUMBER})" --notes "Thiet ke lai giao dien gon dep y anh mau: nut View Mode va Layout ngay thanh duoi cung, bang Background color + 10 goc nhin chia cum Truc giao/ISO + 2D/3D Wireframe/3D Solid, thanh tren toi gian, sw.js Network-First."
