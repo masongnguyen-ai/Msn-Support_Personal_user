@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cad-2d-3d-viewer-v2.7.0';
+const CACHE_NAME = 'cad-2d-3d-viewer-v2.8.0';
 const ASSETS = [
   './',
   './index.html',
