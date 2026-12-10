@@ -1,0 +1,25 @@
+{
+  "id": "/cad-2d-3d-viewer/",
+  "name": "CAD 2D & 3D STEP Viewer",
+  "short_name": "CAD 3D",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
+  "file_handlers": [
+    {
+      "action": "./index.html",
+      "accept": {
+        "application/octet-stream": [
+          ".dwg",
+          ".dxf",
+          ".step",
+          ".stp",
+          ".iges",
+          ".igs",
+          ".stl"
+        ]
+      }
+    }
+  ]
+}
