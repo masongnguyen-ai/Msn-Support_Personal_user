@@ -656,8 +656,13 @@ async function parseDWG(file) {
 
   try {
     if (!libreDwgInstance) {
-      libreDwgMod = await import('https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.11/dist/libredwg-web.js');
-      libreDwgInstance = await libreDwgMod.LibreDwg.create('https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.11/wasm/');
+      const base = 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.11';
+      libreDwgMod = await import(`${base}/dist/libredwg-web.js`);
+      const wasmResp = await fetch(`${base}/wasm/libredwg-web.wasm`);
+      if (!wasmResp.ok) throw new Error(`Không tải được nhân giải mã DWG (HTTP ${wasmResp.status}).`);
+      const wasmBin = new Uint8Array(await wasmResp.arrayBuffer());
+      const wasmInst = await libreDwgMod.createModule({ wasmBinary: wasmBin });
+      libreDwgInstance = libreDwgMod.LibreDwg.createByWasmInstance(wasmInst);
     }
 
     document.getElementById('loaderText').textContent = `Đang giải mã bản vẽ ${file.name}...`;
