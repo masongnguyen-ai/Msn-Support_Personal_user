@@ -739,100 +739,616 @@ function loadSampleDrawing2D() {
 }
 
 function parseDXF(text) {
-  const lines = text.split(/\r?\n/).map(s => s.trim());
-  const parsedEntities = [];
   const parsedLayers = { '0': { visible: true, color: '#f8fafc' } };
-  let inEntities = false, cur = null, activePoly = null;
+  const blockMap = new Map();
+  const rawModelEnts = [];
+  const rawPaperEnts = [];
 
-  for (let i = 0; i < lines.length - 1; i += 2) {
-    const code = parseInt(lines[i], 10);
-    const val = lines[i + 1];
+  let section = '';
+  let inLayerTable = false;
+  let curLayer = null;
+  let curBlock = null;
+  let cur = null;
+  let activePoly = null;
+
+  const ensureLayer = (name) => {
+    const ln = name || '0';
+    if (!parsedLayers[ln]) {
+      parsedLayers[ln] = { visible: true, color: '#cbd5e1' };
+    }
+    return ln;
+  };
+
+  const pushRawEntity = (ent) => {
+    if (!ent) return;
+    if (section === 'BLOCKS') {
+      if (curBlock) curBlock.entities.push(ent);
+    } else if (section === 'ENTITIES') {
+      if (ent.paperSpace === 1) rawPaperEnts.push(ent);
+      else rawModelEnts.push(ent);
+    }
+  };
+
+  const commitVertex = () => {
+    if (cur && cur.type === 'VERTEX' && activePoly) {
+      const isFaceIndex = ((cur.flag || 0) & 128) !== 0 && ((cur.flag || 0) & 64) === 0;
+      if (!isFaceIndex && isFinite(cur.x) && isFinite(cur.y)) {
+        const vz = isFinite(cur.z) ? cur.z : (activePoly.elev || 0);
+        activePoly.pts.push([cur.x, cur.y, vz]);
+      }
+      cur = null;
+    }
+  };
+
+  const finalizeActivePoly = () => {
+    commitVertex();
+    if (activePoly) {
+      if (activePoly.pts.length > 1) {
+        pushRawEntity({
+          type: 'POLY',
+          layer: activePoly.layer || '0',
+          aci: activePoly.aci || 0,
+          pts: activePoly.pts,
+          closed: activePoly.closed,
+          paperSpace: activePoly.paperSpace || 0
+        });
+      }
+      activePoly = null;
+    }
+  };
+
+  const flushCurEntity = () => {
+    if (!cur) return;
+    if (cur.type === 'VERTEX') {
+      commitVertex();
+      return;
+    }
+    if (cur.type === 'POLYLINE_HDR') {
+      cur = null;
+      return;
+    }
+    if (cur.type === 'LWPOLYLINE') {
+      const pts = [];
+      for (let k = 0; k < cur.pts.length; k++) {
+        const p = cur.pts[k];
+        if (isFinite(p[0]) && isFinite(p[1])) pts.push([p[0], p[1], cur.elev || 0]);
+      }
+      if (pts.length > 1) {
+        pushRawEntity({
+          type: 'POLY',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          pts,
+          closed: cur.closed,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'LEADER') {
+      const pts = [];
+      for (let k = 0; k < cur.pts.length; k++) {
+        const p = cur.pts[k];
+        if (isFinite(p[0]) && isFinite(p[1])) pts.push([p[0], p[1], isFinite(p[2]) ? p[2] : 0]);
+      }
+      if (pts.length > 1) {
+        pushRawEntity({
+          type: 'POLY',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          pts,
+          closed: false,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'SPLINE') {
+      const src = cur.fitPts.length > 1 ? cur.fitPts : cur.ctrlPts;
+      const pts = [];
+      for (let k = 0; k < src.length; k++) {
+        const p = src[k];
+        if (isFinite(p[0]) && isFinite(p[1])) pts.push([p[0], p[1], isFinite(p[2]) ? p[2] : 0]);
+      }
+      if (pts.length > 1) {
+        pushRawEntity({
+          type: 'POLY',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          pts,
+          closed: cur.closed,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'SOLID' || cur.type === '3DFACE') {
+      if (isFinite(cur.x1) && isFinite(cur.y1) && isFinite(cur.x2) && isFinite(cur.y2) && isFinite(cur.x3) && isFinite(cur.y3)) {
+        const p0 = [cur.x1, cur.y1, cur.z1 || 0];
+        const p1 = [cur.x2, cur.y2, cur.z2 || 0];
+        const p2 = [cur.x3, cur.y3, cur.z3 || 0];
+        const hasP3 = isFinite(cur.x4) && isFinite(cur.y4) && (cur.x4 !== cur.x3 || cur.y4 !== cur.y3);
+        let pts;
+        if (hasP3) {
+          const p3 = [cur.x4, cur.y4, cur.z4 || 0];
+          // DXF SOLID uses bow-tie vertex ordering (p0, p1, p3, p2)
+          pts = cur.type === 'SOLID' ? [p0, p1, p3, p2] : [p0, p1, p2, p3];
+        } else {
+          pts = [p0, p1, p2];
+        }
+        pushRawEntity({
+          type: 'POLY',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          pts,
+          closed: true,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'LINE') {
+      if (isFinite(cur.x1) && isFinite(cur.y1) && isFinite(cur.x2) && isFinite(cur.y2)) {
+        pushRawEntity({
+          type: 'LINE',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          x1: cur.x1, y1: cur.y1, z1: isFinite(cur.z1) ? cur.z1 : 0,
+          x2: cur.x2, y2: cur.y2, z2: isFinite(cur.z2) ? cur.z2 : 0,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'CIRCLE') {
+      if (isFinite(cur.cx) && isFinite(cur.cy) && isFinite(cur.r) && cur.r > 0) {
+        pushRawEntity({
+          type: 'CIRCLE',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          cx: cur.cx, cy: cur.cy, cz: isFinite(cur.cz) ? cur.cz : 0,
+          r: cur.r,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'ARC') {
+      if (isFinite(cur.cx) && isFinite(cur.cy) && isFinite(cur.r) && cur.r > 0) {
+        pushRawEntity({
+          type: 'ARC',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          cx: cur.cx, cy: cur.cy, cz: isFinite(cur.cz) ? cur.cz : 0,
+          r: cur.r,
+          startAngle: isFinite(cur.startAngle) ? cur.startAngle : 0,
+          endAngle: isFinite(cur.endAngle) ? cur.endAngle : Math.PI * 2,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'ELLIPSE') {
+      if (isFinite(cur.cx) && isFinite(cur.cy) && isFinite(cur.mx) && isFinite(cur.my)) {
+        pushRawEntity({
+          type: 'ELLIPSE',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          cx: cur.cx, cy: cur.cy,
+          mx: cur.mx, my: cur.my,
+          ratio: isFinite(cur.ratio) && cur.ratio > 0 ? cur.ratio : 1,
+          startAngle: isFinite(cur.startParam) ? cur.startParam : 0,
+          endAngle: isFinite(cur.endParam) ? cur.endParam : Math.PI * 2,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'TEXT' || cur.type === 'MTEXT' || cur.type === 'ATTRIB') {
+      const hiddenAttr = cur.type === 'ATTRIB' && ((cur.flag || 0) & 1) !== 0;
+      const rawTxt = (cur.textPrefix || '') + (cur.textMain || '');
+      const cleaned = cleanMtext(rawTxt);
+      if (!hiddenAttr && cleaned && isFinite(cur.x) && isFinite(cur.y)) {
+        pushRawEntity({
+          type: cur.type === 'MTEXT' ? 'MTEXT' : 'TEXT',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          x: cur.x, y: cur.y,
+          text: cleaned,
+          height: isFinite(cur.height) && cur.height > 0 ? cur.height : 2.5,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'INSERT') {
+      if (cur.blockName && isFinite(cur.x) && isFinite(cur.y)) {
+        pushRawEntity({
+          type: 'INSERT',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          blockName: cur.blockName,
+          x: cur.x, y: cur.y,
+          sx: isFinite(cur.sx) && cur.sx !== 0 ? cur.sx : 1,
+          sy: isFinite(cur.sy) && cur.sy !== 0 ? cur.sy : 1,
+          rot: isFinite(cur.rot) ? cur.rot : 0,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    } else if (cur.type === 'DIMENSION') {
+      if (cur.blockName) {
+        pushRawEntity({
+          type: 'DIMENSION',
+          layer: cur.layer || '0',
+          aci: cur.aci || 0,
+          blockName: cur.blockName,
+          paperSpace: cur.paperSpace || 0
+        });
+      }
+    }
+    cur = null;
+  };
+
+  // Single-pass streaming line scanner (avoids allocating massive split/map arrays on 15MB+ DXF)
+  const len = text.length;
+  let pos = 0;
+  const nextLine = () => {
+    if (pos >= len) return null;
+    const nl = text.indexOf('\n', pos);
+    let end = nl === -1 ? len : nl;
+    let s = text.slice(pos, end);
+    pos = nl === -1 ? len : nl + 1;
+    if (s.length && s.charCodeAt(s.length - 1) === 13) s = s.slice(0, -1);
+    return s;
+  };
+
+  let expectSectionName = false;
+  let expectTableName = false;
+  let inBlockHeader = false;
+  const SUPPORTED_ENTS = new Set([
+    'LINE', 'LWPOLYLINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'SPLINE',
+    'LEADER', 'SOLID', '3DFACE', 'TEXT', 'MTEXT', 'ATTRIB', 'INSERT', 'DIMENSION'
+  ]);
+
+  while (pos < len) {
+    const codeStr = nextLine();
+    if (codeStr === null) break;
+    const valRaw = nextLine();
+    if (valRaw === null) break;
+    const code = parseInt(codeStr.trim(), 10);
+    if (isNaN(code)) continue;
+    const val = (code === 1 || code === 3) ? valRaw : valRaw.trim();
+
+    if (code === 0 && val === 'EOF') break;
+
     if (code === 0 && val === 'SECTION') {
-      if (lines[i + 2] === '2' && lines[i + 3] === 'ENTITIES') inEntities = true;
+      expectSectionName = true;
+      continue;
+    }
+    if (expectSectionName) {
+      expectSectionName = false;
+      if (code === 2) section = val;
       continue;
     }
     if (code === 0 && val === 'ENDSEC') {
-      if (inEntities && cur) parsedEntities.push(cur);
-      if (inEntities && activePoly) parsedEntities.push(activePoly);
-      inEntities = false; cur = null; activePoly = null; continue;
+      if (curLayer && curLayer.name) {
+        const vis = !curLayer.off && !curLayer.frozen;
+        parsedLayers[curLayer.name] = { visible: vis, color: aciToHex(curLayer.aci) };
+        curLayer = null;
+      }
+      finalizeActivePoly();
+      flushCurEntity();
+      if (curBlock && curBlock.name) {
+        blockMap.set(curBlock.name, curBlock);
+        curBlock = null;
+      }
+      inLayerTable = false;
+      inBlockHeader = false;
+      section = '';
+      continue;
     }
-    if (!inEntities) continue;
+
+    // ---- TABLES -> LAYER ----
+    if (section === 'TABLES') {
+      if (code === 0 && val === 'TABLE') {
+        expectTableName = true;
+        continue;
+      }
+      if (expectTableName) {
+        expectTableName = false;
+        inLayerTable = (code === 2 && val === 'LAYER');
+        continue;
+      }
+      if (code === 0 && val === 'ENDTAB') {
+        if (curLayer && curLayer.name) {
+          parsedLayers[curLayer.name] = { visible: !curLayer.off && !curLayer.frozen, color: aciToHex(curLayer.aci) };
+          curLayer = null;
+        }
+        inLayerTable = false;
+        continue;
+      }
+      if (!inLayerTable) continue;
+      if (code === 0) {
+        if (curLayer && curLayer.name) {
+          parsedLayers[curLayer.name] = { visible: !curLayer.off && !curLayer.frozen, color: aciToHex(curLayer.aci) };
+        }
+        curLayer = val === 'LAYER' ? { name: '', aci: 7, off: false, frozen: false } : null;
+        continue;
+      }
+      if (!curLayer || code >= 1000) continue;
+      if (code === 2) curLayer.name = val;
+      else if (code === 62) {
+        const c = parseInt(val, 10);
+        if (!isNaN(c)) { curLayer.off = c < 0; curLayer.aci = Math.abs(c); }
+      } else if (code === 70) {
+        const f = parseInt(val, 10);
+        if (!isNaN(f)) curLayer.frozen = (f & 1) !== 0;
+      }
+      continue;
+    }
+
+    // ---- BLOCKS & ENTITIES ----
+    if (section !== 'BLOCKS' && section !== 'ENTITIES') continue;
+
+    if (section === 'BLOCKS') {
+      if (code === 0 && val === 'BLOCK') {
+        finalizeActivePoly();
+        flushCurEntity();
+        curBlock = { name: '', bx: 0, by: 0, entities: [] };
+        inBlockHeader = true;
+        continue;
+      }
+      if (code === 0 && val === 'ENDBLK') {
+        finalizeActivePoly();
+        flushCurEntity();
+        if (curBlock && curBlock.name && !curBlock.name.startsWith('*Model_Space') && !curBlock.name.startsWith('*Paper_Space')) {
+          blockMap.set(curBlock.name, curBlock);
+        }
+        curBlock = null;
+        inBlockHeader = false;
+        continue;
+      }
+      if (inBlockHeader) {
+        if (code === 0) {
+          inBlockHeader = false;
+          // Fall through to parse this first entity inside the block
+        } else {
+          if (curBlock && code < 1000) {
+            if (code === 2) curBlock.name = val;
+            else if (code === 10) { const n = parseFloat(val); if (isFinite(n)) curBlock.bx = n; }
+            else if (code === 20) { const n = parseFloat(val); if (isFinite(n)) curBlock.by = n; }
+          }
+          continue;
+        }
+      }
+      if (!curBlock) continue;
+    }
+
+    // Entity dispatch on group code 0
     if (code === 0) {
-      if (val === 'VERTEX' && activePoly) {
-        cur = { type: 'VERTEX', x: 0, y: 0 };
+      if (val === 'VERTEX') {
+        commitVertex();
+        if (activePoly) {
+          cur = { type: 'VERTEX', x: NaN, y: NaN, z: NaN, flag: 0 };
+        } else {
+          cur = null;
+        }
         continue;
       }
-      if (val === 'SEQEND' && activePoly) {
-        if (cur && cur.type === 'VERTEX') activePoly.points.push({ x: cur.x, y: cur.y });
-        parsedEntities.push(activePoly);
-        activePoly = null; cur = null;
+      if (val === 'SEQEND') {
+        if (activePoly) finalizeActivePoly();
+        else flushCurEntity();
         continue;
       }
-      if (cur && cur.type === 'VERTEX' && activePoly) {
-        activePoly.points.push({ x: cur.x, y: cur.y });
-        cur = null;
-      } else if (cur) {
-        parsedEntities.push(cur);
-      }
+      // Any other code-0 ends an open entity (and any unclosed polyline)
+      if (activePoly) finalizeActivePoly();
+      else flushCurEntity();
+
       if (val === 'POLYLINE') {
-        activePoly = { type: 'LWPOLYLINE', layer: '0', points: [], closed: false };
+        activePoly = { type: 'POLYLINE_HDR', layer: '0', aci: 0, pts: [], closed: false, elev: 0, paperSpace: 0 };
         cur = activePoly;
         continue;
       }
-      cur = ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'TEXT', 'MTEXT'].includes(val)
-        ? { type: val, layer: '0', points: [] } : null;
+      if (SUPPORTED_ENTS.has(val)) {
+        if (val === 'LWPOLYLINE' || val === 'LEADER') {
+          cur = { type: val, layer: '0', aci: 0, pts: [], closed: false, elev: 0, paperSpace: 0 };
+        } else if (val === 'SPLINE') {
+          cur = { type: 'SPLINE', layer: '0', aci: 0, ctrlPts: [], fitPts: [], closed: false, paperSpace: 0 };
+        } else {
+          cur = { type: val, layer: '0', aci: 0, paperSpace: 0 };
+        }
+      } else {
+        cur = null;
+      }
       continue;
     }
-    if (!cur) continue;
-    if (code === 8 && cur.type !== 'VERTEX') {
-      cur.layer = val || '0';
-      if (!parsedLayers[cur.layer]) {
-        const pal = ['#38bdf8', '#22c55e', '#f59e0b', '#ef4444', '#a855f7'];
-        parsedLayers[cur.layer] = { visible: true, color: pal[Object.keys(parsedLayers).length % pal.length] };
+
+    // Skip extended entity data (XDATA 1000+) to protect real coordinates
+    if (!cur || code >= 1000) continue;
+
+    // POLYLINE header: NEVER treat code 10/20 as a vertex!
+    if (cur.type === 'POLYLINE_HDR') {
+      if (code === 8) cur.layer = ensureLayer(val);
+      else if (code === 62) cur.aci = parseInt(val, 10) || 0;
+      else if (code === 30) { const n = parseFloat(val); if (isFinite(n)) cur.elev = n; }
+      else if (code === 70) cur.closed = ((parseInt(val, 10) || 0) & 1) !== 0;
+      else if (code === 67) cur.paperSpace = parseInt(val, 10) || 0;
+      continue;
+    }
+
+    if (cur.type === 'VERTEX') {
+      if (code === 10) cur.x = parseFloat(val);
+      else if (code === 20) cur.y = parseFloat(val);
+      else if (code === 30) cur.z = parseFloat(val);
+      else if (code === 70) cur.flag = parseInt(val, 10) || 0;
+      continue;
+    }
+
+    // Common entity attributes
+    if (code === 8) { cur.layer = ensureLayer(val); continue; }
+    if (code === 62) { cur.aci = parseInt(val, 10) || 0; continue; }
+    if (code === 67) { cur.paperSpace = parseInt(val, 10) || 0; continue; }
+
+    if (cur.type === 'LWPOLYLINE') {
+      if (code === 10) cur.pts.push([parseFloat(val), NaN]);
+      else if (code === 20 && cur.pts.length) cur.pts[cur.pts.length - 1][1] = parseFloat(val);
+      else if (code === 38) { const n = parseFloat(val); if (isFinite(n)) cur.elev = n; }
+      else if (code === 70) cur.closed = ((parseInt(val, 10) || 0) & 1) !== 0;
+    } else if (cur.type === 'LEADER') {
+      if (code === 10) cur.pts.push([parseFloat(val), NaN, 0]);
+      else if (code === 20 && cur.pts.length) cur.pts[cur.pts.length - 1][1] = parseFloat(val);
+      else if (code === 30 && cur.pts.length) cur.pts[cur.pts.length - 1][2] = parseFloat(val);
+    } else if (cur.type === 'SPLINE') {
+      if (code === 10) cur.ctrlPts.push([parseFloat(val), NaN, 0]);
+      else if (code === 20 && cur.ctrlPts.length) cur.ctrlPts[cur.ctrlPts.length - 1][1] = parseFloat(val);
+      else if (code === 30 && cur.ctrlPts.length) cur.ctrlPts[cur.ctrlPts.length - 1][2] = parseFloat(val);
+      else if (code === 11) cur.fitPts.push([parseFloat(val), NaN, 0]);
+      else if (code === 21 && cur.fitPts.length) cur.fitPts[cur.fitPts.length - 1][1] = parseFloat(val);
+      else if (code === 31 && cur.fitPts.length) cur.fitPts[cur.fitPts.length - 1][2] = parseFloat(val);
+      else if (code === 70) cur.closed = ((parseInt(val, 10) || 0) & 1) !== 0;
+    } else if (cur.type === 'LINE') {
+      if (code === 10) cur.x1 = parseFloat(val);
+      else if (code === 20) cur.y1 = parseFloat(val);
+      else if (code === 30) cur.z1 = parseFloat(val);
+      else if (code === 11) cur.x2 = parseFloat(val);
+      else if (code === 21) cur.y2 = parseFloat(val);
+      else if (code === 31) cur.z2 = parseFloat(val);
+    } else if (cur.type === 'CIRCLE' || cur.type === 'ARC') {
+      if (code === 10) cur.cx = parseFloat(val);
+      else if (code === 20) cur.cy = parseFloat(val);
+      else if (code === 30) cur.cz = parseFloat(val);
+      else if (code === 40) cur.r = parseFloat(val);
+      else if (code === 50) cur.startAngle = parseFloat(val) * Math.PI / 180;
+      else if (code === 51) cur.endAngle = parseFloat(val) * Math.PI / 180;
+    } else if (cur.type === 'ELLIPSE') {
+      if (code === 10) cur.cx = parseFloat(val);
+      else if (code === 20) cur.cy = parseFloat(val);
+      else if (code === 11) cur.mx = parseFloat(val);
+      else if (code === 21) cur.my = parseFloat(val);
+      else if (code === 40) cur.ratio = parseFloat(val);
+      else if (code === 41) cur.startParam = parseFloat(val);
+      else if (code === 42) cur.endParam = parseFloat(val);
+    } else if (cur.type === 'SOLID' || cur.type === '3DFACE') {
+      if (code === 10) cur.x1 = parseFloat(val);
+      else if (code === 20) cur.y1 = parseFloat(val);
+      else if (code === 30) cur.z1 = parseFloat(val);
+      else if (code === 11) cur.x2 = parseFloat(val);
+      else if (code === 21) cur.y2 = parseFloat(val);
+      else if (code === 31) cur.z2 = parseFloat(val);
+      else if (code === 12) cur.x3 = parseFloat(val);
+      else if (code === 22) cur.y3 = parseFloat(val);
+      else if (code === 32) cur.z3 = parseFloat(val);
+      else if (code === 13) cur.x4 = parseFloat(val);
+      else if (code === 23) cur.y4 = parseFloat(val);
+      else if (code === 33) cur.z4 = parseFloat(val);
+    } else if (cur.type === 'TEXT' || cur.type === 'MTEXT' || cur.type === 'ATTRIB') {
+      if (code === 10) cur.x = parseFloat(val);
+      else if (code === 20) cur.y = parseFloat(val);
+      else if (code === 40) cur.height = parseFloat(val);
+      else if (code === 3) cur.textPrefix = (cur.textPrefix || '') + val;
+      else if (code === 1) cur.textMain = val;
+      else if (code === 70) cur.flag = parseInt(val, 10) || 0;
+    } else if (cur.type === 'INSERT') {
+      if (code === 2) cur.blockName = val;
+      else if (code === 10) cur.x = parseFloat(val);
+      else if (code === 20) cur.y = parseFloat(val);
+      else if (code === 41) cur.sx = parseFloat(val);
+      else if (code === 42) cur.sy = parseFloat(val);
+      else if (code === 50) cur.rot = parseFloat(val) * Math.PI / 180;
+    } else if (cur.type === 'DIMENSION') {
+      if (code === 2) cur.blockName = val;
+    }
+  }
+  finalizeActivePoly();
+  flushCurEntity();
+
+  // Expand INSERT and DIMENSION blocks recursively (matching parseDWG)
+  const MAX_PRIMS = 260000;
+  const txPt = (x, y, tf) => {
+    if (!tf) return [x, y];
+    const lx = (x - tf.bx) * tf.sx;
+    const ly = (y - tf.by) * tf.sy;
+    return [
+      tf.tx + lx * tf.cos - ly * tf.sin,
+      tf.ty + lx * tf.sin + ly * tf.cos
+    ];
+  };
+
+  const expandList = (list, tf, parentLayer, parentAci, depth, targetArr) => {
+    if (!Array.isArray(list) || depth > 4 || targetArr.length >= MAX_PRIMS) return;
+    for (let i = 0; i < list.length && targetArr.length < MAX_PRIMS; i++) {
+      const e = list[i];
+      if (!e) continue;
+      const lay = ensureLayer(e.layer && e.layer !== '0' ? e.layer : (parentLayer || '0'));
+      let aci = (e.aci && e.aci !== 256 && e.aci !== 0) ? e.aci : parentAci;
+      if (aci === 256 || aci === 0) aci = 0;
+
+      if (e.type === 'LINE') {
+        const p1 = txPt(e.x1, e.y1, tf);
+        const p2 = txPt(e.x2, e.y2, tf);
+        if (isFinite(p1[0]) && isFinite(p1[1]) && isFinite(p2[0]) && isFinite(p2[1])) {
+          targetArr.push({ type: 'LINE', layer: lay, aci, x1: p1[0], y1: p1[1], z1: e.z1 || 0, x2: p2[0], y2: p2[1], z2: e.z2 || 0 });
+        }
+      } else if (e.type === 'POLY') {
+        const pts = [];
+        for (let j = 0; j < e.pts.length; j++) {
+          const p = txPt(e.pts[j][0], e.pts[j][1], tf);
+          if (isFinite(p[0]) && isFinite(p[1])) pts.push([p[0], p[1], e.pts[j][2] || 0]);
+        }
+        if (pts.length > 1) targetArr.push({ type: 'POLY', layer: lay, aci, pts, closed: e.closed });
+      } else if (e.type === 'CIRCLE') {
+        const c = txPt(e.cx, e.cy, tf);
+        const sc = tf ? Math.max(Math.abs(tf.sx), Math.abs(tf.sy)) : 1;
+        if (isFinite(c[0]) && isFinite(c[1]) && e.r * sc > 0) {
+          targetArr.push({ type: 'CIRCLE', layer: lay, aci, cx: c[0], cy: c[1], cz: e.cz || 0, r: e.r * sc });
+        }
+      } else if (e.type === 'ARC') {
+        const c = txPt(e.cx, e.cy, tf);
+        const sc = tf ? Math.max(Math.abs(tf.sx), Math.abs(tf.sy)) : 1;
+        const rot = tf ? tf.rot : 0;
+        if (isFinite(c[0]) && isFinite(c[1]) && e.r * sc > 0) {
+          targetArr.push({ type: 'ARC', layer: lay, aci, cx: c[0], cy: c[1], cz: e.cz || 0, r: e.r * sc, startAngle: e.startAngle + rot, endAngle: e.endAngle + rot });
+        }
+      } else if (e.type === 'ELLIPSE') {
+        const c = txPt(e.cx, e.cy, tf);
+        const sc = tf ? Math.max(Math.abs(tf.sx), Math.abs(tf.sy)) : 1;
+        const rx = Math.hypot(e.mx, e.my) * sc;
+        const ry = rx * (e.ratio || 1);
+        const rot = Math.atan2(e.my, e.mx) + (tf ? tf.rot : 0);
+        if (isFinite(c[0]) && isFinite(c[1]) && rx > 0 && ry > 0) {
+          targetArr.push({ type: 'ELLIPSE', layer: lay, aci, cx: c[0], cy: c[1], rx, ry, rot, startAngle: e.startAngle, endAngle: e.endAngle });
+        }
+      } else if (e.type === 'TEXT' || e.type === 'MTEXT') {
+        const p = txPt(e.x, e.y, tf);
+        const sc = tf ? Math.abs(tf.sy) : 1;
+        if (isFinite(p[0]) && isFinite(p[1])) {
+          targetArr.push({ type: e.type, layer: lay, aci, x: p[0], y: p[1], text: e.text, height: (e.height || 2.5) * sc });
+        }
+      } else if (e.type === 'DIMENSION' && blockMap.has(e.blockName)) {
+        const blk = blockMap.get(e.blockName);
+        expandList(blk.entities, tf, lay, aci, depth + 1, targetArr);
+      } else if (e.type === 'INSERT' && blockMap.has(e.blockName)) {
+        const blk = blockMap.get(e.blockName);
+        const base = txPt(e.x, e.y, tf);
+        const rot = (tf ? tf.rot : 0) + (e.rot || 0);
+        const sx = (tf ? tf.sx : 1) * (e.sx || 1);
+        const sy = (tf ? tf.sy : 1) * (e.sy || 1);
+        const childTf = {
+          tx: base[0], ty: base[1],
+          bx: blk.bx || 0, by: blk.by || 0,
+          sx, sy, rot, cos: Math.cos(rot), sin: Math.sin(rot)
+        };
+        expandList(blk.entities, childTf, lay, aci, depth + 1, targetArr);
       }
-    } else if (code === 62 && cur.type !== 'VERTEX') cur.aci = parseInt(val, 10);
-    else if (code === 10) {
-      const x = parseFloat(val);
-      if (cur.type === 'LWPOLYLINE') cur.points.push({ x, y: 0 });
-      else if (cur.type === 'VERTEX') cur.x = x;
-      else { cur.x1 = x; cur.cx = x; cur.x = x; }
-    } else if (code === 20) {
-      const y = parseFloat(val);
-      if (cur.type === 'LWPOLYLINE' && cur.points.length) cur.points[cur.points.length - 1].y = y;
-      else if (cur.type === 'VERTEX') cur.y = y;
-      else { cur.y1 = y; cur.cy = y; cur.y = y; }
-    } else if (code === 11) cur.x2 = parseFloat(val);
-    else if (code === 21) cur.y2 = parseFloat(val);
-    else if (code === 40) { cur.r = parseFloat(val); cur.height = parseFloat(val); }
-    else if (code === 50) cur.startAngle = parseFloat(val) * Math.PI / 180;
-    else if (code === 51) cur.endAngle = parseFloat(val) * Math.PI / 180;
-    else if (code === 70 && cur.type === 'LWPOLYLINE') cur.closed = (parseInt(val, 10) & 1) === 1;
-    else if (code === 1) cur.text = val.replace(/\\P/g, ' ').replace(/\{\\[^;]+;/g, '').replace(/\}/g, '');
+    }
+  };
+
+  const modelEnts = [];
+  const paperEnts = [];
+  expandList(rawModelEnts, null, '0', 0, 0, modelEnts);
+  if (rawPaperEnts.length) expandList(rawPaperEnts, null, '0', 0, 0, paperEnts);
+
+  if (!modelEnts.length && !paperEnts.length) {
+    showToast('Không tìm thấy hình học 2D trong DXF');
+    return;
   }
 
-  const finalEnts = [];
-  parsedEntities.forEach(e => {
-    if (e.type === 'LWPOLYLINE' && e.points.length > 1) {
-      for (let j = 0; j < e.points.length - 1; j++) {
-        finalEnts.push({ type: 'LINE', layer: e.layer, aci: e.aci, x1: e.points[j].x, y1: e.points[j].y, x2: e.points[j+1].x, y2: e.points[j+1].y });
-      }
-      if (e.closed && e.points.length > 2) {
-        const last = e.points[e.points.length - 1];
-        finalEnts.push({ type: 'LINE', layer: e.layer, aci: e.aci, x1: last.x, y1: last.y, x2: e.points[0].x, y2: e.points[0].y });
-      }
-    } else finalEnts.push(e);
-  });
+  const parsedLayouts = [];
+  if (modelEnts.length || !paperEnts.length) parsedLayouts.push({ name: 'Model', entities: modelEnts });
+  if (paperEnts.length) parsedLayouts.push({ name: 'Paper Space', entities: paperEnts });
 
-  if (!finalEnts.length) { showToast('Không tìm thấy hình học 2D trong DXF'); return; }
   currentSourceKind = '2D';
   layers = parsedLayers;
-  entities = finalEnts;
-  layouts2D = [{ name: 'Model', entities: finalEnts }];
+  layouts2D = parsedLayouts;
   activeLayoutIdx = 0;
+  entities = parsedLayouts[0].entities;
   finalizeEntities2D();
-  selectedEntity = null; measurePoints = [];
+  selectedEntity = null;
+  measurePoints = [];
   zoomExtents();
-  showToast(`Đã nạp ${finalEnts.length} đối tượng DXF`);
+  showToast(`Đã nạp ${entities.length.toLocaleString()} đối tượng DXF`);
 }
 
 let libreDwgMod = null;
@@ -843,7 +1359,9 @@ function cleanMtext(raw) {
   return String(raw)
     .replace(/\\P/g, ' ')
     .replace(/\\p[^;]*;/gi, '')
-    .replace(/\\[fFcChHwWqQaAtToOlL][^;]*;/g, '')
+    .replace(/\\[fFcChHwWqQaAtT][^;]*;/g, '')
+    .replace(/\\[LlOoKk]/g, '')
+    .replace(/\\~/g, ' ')
     .replace(/[{}]/g, '')
     .replace(/%%c/gi, 'Ø')
     .replace(/%%d/gi, '°')
@@ -967,7 +1485,7 @@ async function parseDWG(file) {
           if (isFinite(p1[0]) && isFinite(p1[1]) && isFinite(p2[0]) && isFinite(p2[1])) {
             targetArr.push({ type: 'LINE', layer: lay, aci, x1: p1[0], y1: p1[1], z1, x2: p2[0], y2: p2[1], z2 });
           }
-        } else if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && Array.isArray(e.vertices) && e.vertices.length > 1) {
+        } else if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE3D') && Array.isArray(e.vertices) && e.vertices.length > 1) {
           const pts = [];
           const elev = isFinite(e.elevation) ? e.elevation : 0;
           for (let j = 0; j < e.vertices.length; j++) {
@@ -980,6 +1498,23 @@ async function parseDWG(file) {
             const closed = Boolean(((e.flag || 0) & 1) || ((e.flag || 0) & 512));
             targetArr.push({ type: 'POLY', layer: lay, aci, pts, closed });
           }
+        } else if (e.type === 'LEADER' && Array.isArray(e.vertices) && e.vertices.length > 1) {
+          const pts = [];
+          for (let j = 0; j < e.vertices.length; j++) {
+            const v = e.vertices[j];
+            const p = txPt(v.x, v.y, tf);
+            const vz = isFinite(v.z) ? v.z : 0;
+            if (isFinite(p[0]) && isFinite(p[1])) pts.push([p[0], p[1], vz]);
+          }
+          if (pts.length > 1) targetArr.push({ type: 'POLY', layer: lay, aci, pts, closed: false });
+        } else if (e.type === 'SOLID' && e.corner1 && e.corner2 && e.corner3) {
+          const rawC = e.corner4 ? [e.corner1, e.corner2, e.corner4, e.corner3] : [e.corner1, e.corner2, e.corner3];
+          const pts = [];
+          for (let j = 0; j < rawC.length; j++) {
+            const p = txPt(rawC[j].x, rawC[j].y, tf);
+            if (isFinite(p[0]) && isFinite(p[1])) pts.push([p[0], p[1], isFinite(rawC[j].z) ? rawC[j].z : 0]);
+          }
+          if (pts.length >= 3) targetArr.push({ type: 'POLY', layer: lay, aci, pts, closed: true });
         } else if (e.type === 'SPLINE') {
           const rawPts = (Array.isArray(e.fitPoints) && e.fitPoints.length > 1) ? e.fitPoints : e.controlPoints;
           if (Array.isArray(rawPts) && rawPts.length > 1) {
@@ -1028,6 +1563,13 @@ async function parseDWG(file) {
           const txt = cleanMtext(e.text);
           if (txt && isFinite(p[0]) && isFinite(p[1])) {
             targetArr.push({ type: 'MTEXT', layer: lay, aci, x: p[0], y: p[1], text: txt, height: (e.textHeight || 2.5) * sc });
+          }
+        } else if (e.type === 'ATTRIB' && !((e.flags || 0) & 1) && e.text && e.text.text && e.text.startPoint) {
+          const p = txPt(e.text.startPoint.x, e.text.startPoint.y, tf);
+          const sc = tf ? Math.abs(tf.sy) : 1;
+          const txt = cleanMtext(e.text.text);
+          if (txt && isFinite(p[0]) && isFinite(p[1])) {
+            targetArr.push({ type: 'TEXT', layer: lay, aci, x: p[0], y: p[1], text: txt, height: (e.text.textHeight || 2.5) * sc });
           }
         } else if (e.type === 'DIMENSION' && e.name && blockMap.has(e.name)) {
           emitList(blockMap.get(e.name), tf, lay, aci, depth + 1, targetArr);
@@ -1150,7 +1692,7 @@ function zoomExtents() {
 function findSnapPoint(sx, sy) {
   const tol = 26 * (window.devicePixelRatio || 1);
   let best = null, bestD = tol;
-  const wTol = tol / Math.max(camera.zoom, 1e-6);
+  const wTol = tol / Math.max(camera.zoom, 1e-7);
   const wPos = screenToWorld(sx, sy);
   const check = (wx, wy, kind) => {
     const sp = worldToScreen(wx, wy);
@@ -1278,7 +1820,8 @@ function render2D() {
     ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2.5;
     ctx.strokeRect(sp.x - 7, sp.y - 7, 14, 14);
   }
-  document.getElementById('hudCoords').textContent = `X: ${cx.toFixed(1)}  Y: ${cy.toFixed(1)} | Zoom: ${(z * 2).toFixed(0)}%`;
+  const relZoomPct = fitZoom2D > 0 ? Math.round((z / fitZoom2D) * 100) : Math.round(z * 100);
+  document.getElementById('hudCoords').textContent = `X: ${cx.toFixed(1)}  Y: ${cy.toFixed(1)} | Zoom: ${relZoomPct}%`;
 }
 
 function resizeCanvas() {
@@ -1314,7 +1857,9 @@ canvas.addEventListener('pointermove', (e) => {
     if (lastPinchDist > 0) {
       const mx = (pts[0].x + pts[1].x)/2, my = (pts[0].y + pts[1].y)/2;
       const before = screenToWorld(mx, my);
-      camera.zoom = Math.max(0.05, Math.min(5000, camera.zoom * (newDist / lastPinchDist)));
+      const minZ = Math.max(1e-7, (fitZoom2D || 1) * 0.05);
+      const maxZ = Math.max(5000, (fitZoom2D || 1) * 500);
+      camera.zoom = Math.max(minZ, Math.min(maxZ, camera.zoom * (newDist / lastPinchDist)));
       const after = screenToWorld(mx, my);
       camera.x += before.x - after.x; camera.y += before.y - after.y;
       syncZoomSliderFromCamera();
@@ -2112,8 +2657,16 @@ async function loadCadFile(file) {
       ext = await detectExtensionFromContent(file);
     }
     if (ext === 'dxf') {
-      switchMode('2D');
-      parseDXF(await file.text());
+      const loader = document.getElementById('loaderOverlay');
+      loader.style.display = 'flex';
+      document.getElementById('loaderText').textContent = `Đang giải mã bản vẽ DXF ${file.name}...`;
+      try {
+        switchMode('2D');
+        await new Promise(r => setTimeout(r, 20));
+        parseDXF(await file.text());
+      } finally {
+        loader.style.display = 'none';
+      }
     } else if (ext === 'dwg') {
       await parseDWG(file);
     } else if (['step', 'stp', 'iges', 'igs'].includes(ext)) {
@@ -2339,8 +2892,8 @@ function syncZoomSliderFromCamera() {
       val = 50 - 50 * (Math.log(curDist / baseDist) / Math.log(6));
     }
   } else {
-    const baseZoom = Math.max(fitZoom2D, 1e-6);
-    const curZoom = Math.max(camera.zoom, 1e-6);
+    const baseZoom = Math.max(fitZoom2D, 1e-7);
+    const curZoom = Math.max(camera.zoom, 1e-7);
     val = 50 + 50 * (Math.log(curZoom / baseZoom) / Math.log(12));
   }
   sl.value = String(Math.max(0, Math.min(100, Math.round(val))));
@@ -2358,8 +2911,8 @@ function applyZoomSliderValue(val) {
     camera3D.position.copy(controls3D.target).add(dir);
     controls3D.update();
   } else {
-    const baseZoom = Math.max(fitZoom2D, 1e-6);
-    camera.zoom = Math.max(0.0001, Math.min(500000, baseZoom * Math.pow(12, (s - 50) / 50)));
+    const baseZoom = Math.max(fitZoom2D, 1e-7);
+    camera.zoom = Math.max(1e-7, Math.min(500000, baseZoom * Math.pow(12, (s - 50) / 50)));
     render2D();
   }
 }

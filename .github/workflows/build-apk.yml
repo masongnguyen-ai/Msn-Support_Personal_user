@@ -32,17 +32,17 @@ jobs:
       - name: Prepare APK file
         run: |
           ls -lh app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/debug/app-debug.apk CAD-GD-v3.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk CAD-GD-v3.1.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CAD-GD-Android-APK-v3.0
-          path: CAD-GD-v3.0.apk
+          name: CAD-GD-Android-APK-v3.1
+          path: CAD-GD-v3.1.apk
 
       - name: Publish Release APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="apk-v3.0-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" CAD-GD-v3.0.apk --title "CAD GD APK v3.0 (Build #${GITHUB_RUN_NUMBER})" --notes "Thu gon bang View Mode chiem it dien tich man hinh va bo sung thanh truot Zoom doc ben phai (nut +/- va keo muot 1 tay cho ca 2D lan 3D)."
+          TAG="apk-v3.1-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" CAD-GD-v3.1.apk --title "CAD GD APK v3.1 (Build #${GITHUB_RUN_NUMBER})" --notes "Sua triet de loi mo file DXF bi ban tia ve goc (0,0) do header POLYLINE, ho tro day du BLOCK/INSERT/DIMENSION/LEADER/SOLID/ATTRIB/LAYER trong DXF va DWG, sua hien thi Zoom % tuong doi va gioi han pinch-zoom cho ban ve don vi mm."
