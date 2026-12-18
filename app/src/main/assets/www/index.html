@@ -303,12 +303,12 @@
     }
     .vc-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.65; }
     .vm-extras-row {
-      display: none; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 6px;
+      display: none; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px;
     }
     .vm-extras-row.show { display: flex; }
     .vm-mini-toggle {
       background: #333640; color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 999px; padding: 3px 10px; font-size: 10.5px; font-weight: 600; cursor: pointer;
+      border-radius: 999px; padding: 3px 8px; font-size: 10px; font-weight: 600; cursor: pointer; white-space: nowrap;
     }
     .vm-mini-toggle.active {
       background: rgba(59,130,246,0.22); border-color: #3b82f6; color: #60a5fa;
@@ -346,9 +346,11 @@
     }
     .layout-pill small { opacity: 0.78; font-weight: 500; font-size: 11px; }
   </style>
-  <!-- Three.js & OrbitControls + OCCT-Import-JS for STEP/IGES/BREP 3D -->
+  <!-- Three.js, OrbitControls, ColladaLoader (DAE), GLTFLoader (GLB/GLTF) & OCCT-Import-JS (STEP/IGES) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/ColladaLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/occt-import-js.js"></script>
 </head>
 <body>
@@ -359,7 +361,7 @@
       <span class="file-title" id="fileName">MB_HTXLNT_150m3.dxf (Mẫu)</span>
     </div>
     <div class="top-actions">
-      <input type="file" id="fileInput" accept=".dxf,.dwg,.step,.stp,.iges,.igs,.stl" hidden />
+      <input type="file" id="fileInput" accept=".dxf,.dwg,.step,.stp,.iges,.igs,.stl,.dae,.glb,.gltf" hidden />
       <button class="btn btn-primary" id="btnOpen">Mở file</button>
       <button class="top-icon-btn" id="btnTopFit" title="Vừa khung">
         <svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
@@ -515,6 +517,7 @@
       <button class="vm-mini-toggle" id="btnToggleXray">X-Ray</button>
       <button class="vm-mini-toggle active" id="btnToggleEdges">Đường cạnh</button>
       <button class="vm-mini-toggle active" id="btnToggleGrid">Lưới sàn</button>
+      <button class="vm-mini-toggle active" id="btnToggleUpAxis" title="Đảo hướng trục lên cho mô hình CAD (Z-up) và Y-up">Trục Z lên</button>
     </div>
     <div class="view-mode-tabs">
       <button class="vm-tab" id="vmTab2D">
@@ -623,7 +626,7 @@ function switchMode(mode) {
   hudM.classList.toggle('in-3d', mode === '3D');
 
   if (mode === '3D') {
-    badge.textContent = currentSourceKind === '2D' ? '3D CAD' : '3D STEP';
+    badge.textContent = currentSourceKind === '2D' ? '3D CAD' : (current3DBadge || '3D MODEL');
     badge.classList.add('is-3d');
     canvas2d.style.display = 'none';
     cont3d.style.display = 'block';
@@ -1919,6 +1922,8 @@ let gridHelper3D = null;
 let shadingMode3D = 'solid'; // 'solid' | 'xray' | 'wireframe'
 let edgesVisible3D = true;
 let gridVisible3D = true;
+let modelUpAxis = 'Z'; // 'Z' (CAD default: STEP/IGES/STL) | 'Y' (Three.js/GLB/DAE/SolidWorks)
+let current3DBadge = '3D STEP';
 let parts3D = [];
 let sectionEnabled = false;
 let clipPlanes3D = { x: null, y: null, z: null };
@@ -2038,11 +2043,36 @@ function clear3DScene() {
   while (modelGroup3D.children.length > 0) {
     modelGroup3D.remove(modelGroup3D.children[0]);
   }
+  modelGroup3D.rotation.set(0, 0, 0);
+  modelGroup3D.position.set(0, 0, 0);
+  modelGroup3D.scale.set(1, 1, 1);
+  modelGroup3D.updateMatrixWorld(true);
   parts3D = [];
   measure3DMarkers.forEach(m => scene3D.remove(m));
   measure3DMarkers = [];
   if (measure3DLine) { scene3D.remove(measure3DLine); measure3DLine = null; }
   measure3DPoints = [];
+}
+
+function applyModelUpAxis(axis, refit = true) {
+  modelUpAxis = axis === 'Y' ? 'Y' : 'Z';
+  if (modelGroup3D) {
+    if (currentSourceKind === '3D' && modelUpAxis === 'Z') {
+      // Map CAD (X, Y, Z_up) -> Three.js (X, Z_up, -Y) so grid lies flat underneath
+      modelGroup3D.rotation.set(-Math.PI / 2, 0, 0);
+    } else {
+      modelGroup3D.rotation.set(0, 0, 0);
+    }
+    modelGroup3D.updateMatrixWorld(true);
+  }
+  const btn = document.getElementById('btnToggleUpAxis');
+  if (btn) {
+    btn.textContent = modelUpAxis === 'Z' ? 'Trục Z lên' : 'Trục Y lên';
+    btn.classList.toggle('active', modelUpAxis === 'Z');
+  }
+  if (refit && modelGroup3D && modelGroup3D.children.length > 0) {
+    fitCameraTo3D();
+  }
 }
 
 function updateGrid3D() {
@@ -2393,6 +2423,7 @@ function registerPart3D(name, srgbHex, mesh) {
 
 // Build 3D Sample: Industrial Agitator Mixing Tank (Bồn khuấy hóa chất Inox SUS304)
 function loadSample3DTank() {
+  current3DBadge = '3D MẪU';
   switchMode('3D');
   clear3DScene();
   document.getElementById('fileName').textContent = 'Bon_Khuay_SUS304_3D.step (Mẫu)';
@@ -2440,12 +2471,14 @@ function loadSample3DTank() {
     registerPart3D('Chân đỡ bồn', '#94a3b8', leg);
   }
 
+  applyModelUpAxis('Y', false);
   fitCameraTo3D();
   showToast('Đã nạp mô hình 3D Bồn khuấy (Xoay 1 ngón, Zoom 2 ngón)');
 }
 
 async function parseStepOrIges(file, ext) {
   currentSourceKind = '3D';
+  current3DBadge = (ext === 'iges' || ext === 'igs') ? '3D IGES' : '3D STEP';
   switchMode('3D');
   const loader = document.getElementById('loaderOverlay');
   loader.style.display = 'flex';
@@ -2556,6 +2589,8 @@ async function parseStepOrIges(file, ext) {
       mesh.add(lineSeg);
     });
 
+    // CAD STEP/IGES files typically export Z-up; user can flip to Y-up via View Mode
+    applyModelUpAxis('Z', false);
     fitCameraTo3D();
     showToast(`Đã mở 3D (${parts3D.length} nhóm / ${result.meshes.length} khối)`);
   } catch (err) {
@@ -2567,6 +2602,7 @@ async function parseStepOrIges(file, ext) {
 
 function parseSTL(buffer) {
   currentSourceKind = '3D';
+  current3DBadge = '3D STL';
   switchMode('3D');
   clear3DScene();
   const u8 = new Uint8Array(buffer);
@@ -2616,8 +2652,148 @@ function parseSTL(buffer) {
   const mesh = new THREE.Mesh(geo, mat);
   modelGroup3D.add(mesh);
   registerPart3D('Mô hình STL', '#b8b8bf', mesh);
+  applyModelUpAxis('Z', false);
   fitCameraTo3D();
   showToast(`Đã mở mô hình STL (${faces} tam giác)`);
+}
+
+function attachImported3DScene(rootObj, options = {}) {
+  const { forceDoubleSide = false, addEdges = false, defaultUp = 'Y', labelPrefix = 'Chi tiết' } = options;
+  const planes = getActiveClipPlanes();
+  const toRemove = [];
+  let meshCount = 0;
+
+  rootObj.traverse(obj => {
+    if (obj.isLight || obj.isCamera) {
+      toRemove.push(obj);
+      return;
+    }
+    if (!obj.isMesh) return;
+    meshCount++;
+    if (obj.geometry && !obj.geometry.attributes.normal) {
+      obj.geometry.computeVertexNormals();
+    }
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    let hexColor = '#b8b8bf';
+    mats.forEach((m, idx) => {
+      if (!m) return;
+      if (forceDoubleSide) m.side = THREE.DoubleSide;
+      m.clippingPlanes = planes;
+      m.wireframe = shadingMode3D === 'wireframe';
+      if (shadingMode3D === 'xray') {
+        m.transparent = true;
+        m.opacity = 0.32;
+        m.depthWrite = false;
+      }
+      if (m.map) m.map.encoding = THREE.sRGBEncoding;
+      if (idx === 0 && m.color) {
+        hexColor = '#' + m.color.clone().convertLinearToSRGB().getHexString();
+      }
+      m.needsUpdate = true;
+    });
+    const partName = obj.name || (obj.parent && obj.parent.name) || `${labelPrefix} ${meshCount}`;
+    registerPart3D(partName, hexColor, obj);
+
+    if (addEdges && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+      const posCount = obj.geometry.attributes.position.count;
+      const triCount = obj.geometry.index ? obj.geometry.index.count / 3 : posCount / 3;
+      if (triCount > 0 && triCount <= 15000) {
+        const edges = new THREE.EdgesGeometry(obj.geometry, 28);
+        const lineSeg = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
+          color: 0x0f172a, opacity: 0.38, transparent: true, clippingPlanes: planes
+        }));
+        lineSeg.visible = edgesVisible3D && shadingMode3D !== 'wireframe';
+        obj.add(lineSeg);
+      }
+    }
+  });
+  toRemove.forEach(o => { if (o.parent) o.parent.remove(o); });
+
+  modelGroup3D.add(rootObj);
+  applyModelUpAxis(defaultUp, false);
+  fitCameraTo3D();
+  return meshCount;
+}
+
+const WHITE_PIXEL_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+
+async function parseDAE(file) {
+  currentSourceKind = '3D';
+  current3DBadge = '3D DAE';
+  switchMode('3D');
+  const loader = document.getElementById('loaderOverlay');
+  loader.style.display = 'flex';
+  document.getElementById('loaderText').textContent = `Đang giải mã mô hình DAE ${file.name}...`;
+  try {
+    if (!THREE.ColladaLoader) {
+      throw new Error('Không tải được bộ đọc ColladaLoader (kiểm tra kết nối mạng lần đầu).');
+    }
+    await new Promise(r => setTimeout(r, 20));
+    const xmlText = await file.text();
+    let skippedTextures = 0;
+    const manager = new THREE.LoadingManager();
+    manager.setURLModifier((url) => {
+      if (!url || /^(data:|blob:|https?:)/i.test(url)) return url;
+      skippedTextures++;
+      return WHITE_PIXEL_PNG;
+    });
+    const colladaLoader = new THREE.ColladaLoader(manager);
+    const collada = colladaLoader.parse(xmlText, '');
+    if (!collada || !collada.scene) {
+      throw new Error('Không tìm thấy hình học 3D hợp lệ trong tệp DAE.');
+    }
+    clear3DScene();
+    // ColladaLoader already reads <up_axis>Z_UP</up_axis> and rotates scene into Y-up
+    const meshCount = attachImported3DScene(collada.scene, {
+      forceDoubleSide: true,
+      addEdges: true,
+      defaultUp: 'Y',
+      labelPrefix: 'Khối DAE'
+    });
+    if (meshCount === 0) throw new Error('Tệp DAE không chứa lưới 3D nào.');
+    const texNote = skippedTextures > 0 ? ' (bỏ qua ảnh texture rời)' : '';
+    showToast(`Đã mở DAE (${parts3D.length} nhóm / ${meshCount} khối)${texNote}`);
+  } catch (err) {
+    showToast(err && err.message ? err.message : 'Lỗi đọc file DAE');
+  } finally {
+    loader.style.display = 'none';
+  }
+}
+
+async function parseGLTF(file, ext) {
+  currentSourceKind = '3D';
+  current3DBadge = ext === 'gltf' ? '3D GLTF' : '3D GLB';
+  switchMode('3D');
+  const loader = document.getElementById('loaderOverlay');
+  loader.style.display = 'flex';
+  document.getElementById('loaderText').textContent = `Đang giải mã mô hình ${ext.toUpperCase()} ${file.name}...`;
+  try {
+    if (!THREE.GLTFLoader) {
+      throw new Error('Không tải được bộ đọc GLTFLoader (kiểm tra kết nối mạng lần đầu).');
+    }
+    await new Promise(r => setTimeout(r, 20));
+    const buf = await file.arrayBuffer();
+    const gltfLoader = new THREE.GLTFLoader();
+    const gltf = await new Promise((resolve, reject) => {
+      gltfLoader.parse(buf, '', resolve, reject);
+    });
+    if (!gltf || !gltf.scene) {
+      throw new Error('Không tìm thấy hình học 3D hợp lệ trong tệp GLB/GLTF.');
+    }
+    clear3DScene();
+    const meshCount = attachImported3DScene(gltf.scene, {
+      forceDoubleSide: false,
+      addEdges: false,
+      defaultUp: 'Y',
+      labelPrefix: 'Khối 3D'
+    });
+    if (meshCount === 0) throw new Error('Tệp GLB/GLTF không chứa lưới 3D nào.');
+    showToast(`Đã mở ${ext.toUpperCase()} (${parts3D.length} nhóm / ${meshCount} khối)`);
+  } catch (err) {
+    showToast(err && err.message ? err.message : 'Lỗi đọc file GLB/GLTF');
+  } finally {
+    loader.style.display = 'none';
+  }
 }
 
 function onResize3D() {
@@ -2637,6 +2813,9 @@ async function detectExtensionFromContent(file) {
     const headTxt = new TextDecoder('latin1').decode(new Uint8Array(headBuf));
     if (headTxt.includes('ISO-10303-21')) return 'step';
     if (headTxt.startsWith('AC10')) return 'dwg';
+    if (headTxt.includes('<COLLADA') || headTxt.includes('<collada')) return 'dae';
+    if (headTxt.startsWith('glTF')) return 'glb';
+    if (headTxt.includes('"asset"') && headTxt.includes('"version"')) return 'gltf';
     if (headTxt.includes('SECTION') && (headTxt.includes('ENTITIES') || headTxt.includes('HEADER'))) return 'dxf';
     if (headTxt.trimStart().toLowerCase().startsWith('solid ')) return 'stl';
     if (file.size >= 84) {
@@ -2652,7 +2831,7 @@ async function loadCadFile(file) {
   try {
     document.getElementById('fileName').textContent = file.name;
     let ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
-    const supported = ['dxf', 'dwg', 'step', 'stp', 'iges', 'igs', 'stl'];
+    const supported = ['dxf', 'dwg', 'step', 'stp', 'iges', 'igs', 'stl', 'dae', 'glb', 'gltf'];
     if (!supported.includes(ext)) {
       ext = await detectExtensionFromContent(file);
     }
@@ -2673,8 +2852,12 @@ async function loadCadFile(file) {
       await parseStepOrIges(file, ext);
     } else if (ext === 'stl') {
       parseSTL(await file.arrayBuffer());
+    } else if (ext === 'dae') {
+      await parseDAE(file);
+    } else if (ext === 'glb' || ext === 'gltf') {
+      await parseGLTF(file, ext);
     } else {
-      showToast('Định dạng hỗ trợ: .DXF, .DWG, .STEP, .STP, .IGES, .STL');
+      showToast('Định dạng hỗ trợ: .DXF, .DWG, .STEP, .STP, .IGES, .STL, .DAE, .GLB');
     }
   } catch (err) {
     showToast('Lỗi mở file: ' + (err && err.message ? err.message : err));
@@ -2740,6 +2923,12 @@ document.getElementById('btnToggleGrid').onclick = (e) => {
   gridVisible3D = !gridVisible3D;
   e.currentTarget.classList.toggle('active', gridVisible3D);
   if (gridHelper3D) gridHelper3D.visible = gridVisible3D;
+};
+
+document.getElementById('btnToggleUpAxis').onclick = () => {
+  if (currentSourceKind !== '3D') return;
+  applyModelUpAxis(modelUpAxis === 'Z' ? 'Y' : 'Z', true);
+  showToast(modelUpAxis === 'Z' ? 'Đã đặt trục Z hướng lên (CAD)' : 'Đã đặt trục Y hướng lên');
 };
 
 // 3D Toolbar actions
@@ -2976,6 +3165,12 @@ function syncViewModeSheetUI() {
   if (xbtn) {
     xbtn.style.display = currentSourceKind === '3D' ? 'inline-block' : 'none';
     xbtn.classList.toggle('active', shadingMode3D === 'xray');
+  }
+  const ubtn = document.getElementById('btnToggleUpAxis');
+  if (ubtn) {
+    ubtn.style.display = currentSourceKind === '3D' ? 'inline-block' : 'none';
+    ubtn.textContent = modelUpAxis === 'Z' ? 'Trục Z lên' : 'Trục Y lên';
+    ubtn.classList.toggle('active', modelUpAxis === 'Z');
   }
 }
 

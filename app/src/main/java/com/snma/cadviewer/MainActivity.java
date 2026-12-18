@@ -111,6 +111,12 @@ public class MainActivity extends Activity {
         "model/stl",
         "application/sla",
         "application/vnd.ms-pki.stl",
+        "model/vnd.collada+xml",
+        "model/gltf-binary",
+        "model/gltf+json",
+        "application/xml",
+        "text/xml",
+        "application/json",
         "text/plain"
     };
 
@@ -133,7 +139,7 @@ public class MainActivity extends Activity {
                     fallback.putExtra(Intent.EXTRA_MIME_TYPES, CAD_MIME_TYPES);
                 }
                 fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivityForResult(Intent.createChooser(fallback, "Chọn bản vẽ CAD (DWG/DXF/STEP/STL)"), requestCode);
+                startActivityForResult(Intent.createChooser(fallback, "Chọn bản vẽ CAD (DWG/DXF/STEP/STL/DAE/GLB)"), requestCode);
             } catch (Exception ex) {
                 notifyJsError("Không mở được bộ chọn file: " + ex.getMessage());
             }

@@ -43,6 +43,12 @@
                 <data android:pathPattern=".*\.igs" />
                 <data android:pathPattern=".*\.stl" />
                 <data android:pathPattern=".*\.STL" />
+                <data android:pathPattern=".*\.dae" />
+                <data android:pathPattern=".*\.DAE" />
+                <data android:pathPattern=".*\.glb" />
+                <data android:pathPattern=".*\.GLB" />
+                <data android:pathPattern=".*\.gltf" />
+                <data android:pathPattern=".*\.GLTF" />
             </intent-filter>
         </activity>
     </application>

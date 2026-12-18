@@ -32,17 +32,17 @@ jobs:
       - name: Prepare APK file
         run: |
           ls -lh app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/debug/app-debug.apk CAD-GD-v3.1.apk
+          cp app/build/outputs/apk/debug/app-debug.apk CAD-GD-v3.2.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CAD-GD-Android-APK-v3.1
-          path: CAD-GD-v3.1.apk
+          name: CAD-GD-Android-APK-v3.2
+          path: CAD-GD-v3.2.apk
 
       - name: Publish Release APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="apk-v3.1-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" CAD-GD-v3.1.apk --title "CAD GD APK v3.1 (Build #${GITHUB_RUN_NUMBER})" --notes "Sua triet de loi mo file DXF bi ban tia ve goc (0,0) do header POLYLINE, ho tro day du BLOCK/INSERT/DIMENSION/LEADER/SOLID/ATTRIB/LAYER trong DXF va DWG, sua hien thi Zoom % tuong doi va gioi han pinch-zoom cho ban ve don vi mm."
+          TAG="apk-v3.2-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" CAD-GD-v3.2.apk --title "CAD GD APK v3.2 (Build #${GITHUB_RUN_NUMBER})" --notes "Them ho tro mo tep 3D .DAE (COLLADA), .GLB, .GLTF va bo sung nut dao truc Z len / Y len (mac dinh Z-up cho STEP/IGES/STL) de luoi san nam ngang dung duoi day mo hinh."
