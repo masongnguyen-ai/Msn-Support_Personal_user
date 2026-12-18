@@ -33,7 +33,10 @@
           ".stp",
           ".iges",
           ".igs",
-          ".stl"
+          ".stl",
+          ".dae",
+          ".glb",
+          ".gltf"
         ]
       }
     }

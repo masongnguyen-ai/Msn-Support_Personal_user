@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cad-2d-3d-viewer-v3.1.0';
+const CACHE_NAME = 'cad-2d-3d-viewer-v3.2.0';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const ASSETS = [
   './icon-512.png',
   'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js',
   'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js',
+  'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/ColladaLoader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js',
   'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/occt-import-js.js',
   'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/occt-import-js.wasm'
 ];
