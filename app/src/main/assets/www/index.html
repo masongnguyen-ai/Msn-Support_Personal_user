@@ -234,6 +234,23 @@
       transition: opacity 0.18s;
     }
     .zoom-rail.hidden { opacity: 0; pointer-events: none; }
+    .nav-mode-pill {
+      position: absolute; left: 10px; bottom: 12px; z-index: 17;
+      display: none; align-items: center; gap: 2px; padding: 3px;
+      background: rgba(18, 22, 30, 0.82); backdrop-filter: blur(6px);
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+      transition: opacity 0.18s;
+    }
+    .nav-mode-pill.show { display: flex; }
+    .nav-mode-pill.hidden { opacity: 0; pointer-events: none; }
+    .nav-mode-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: transparent; border: none; color: #94a3b8;
+      border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .nav-mode-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .nav-mode-btn.active { background: #1d6bf3; color: #ffffff; }
     .zoom-step-btn {
       width: 28px; height: 26px; border: none; background: transparent;
       color: #e2e8f0; font-size: 17px; font-weight: 700; line-height: 1;
@@ -389,6 +406,17 @@
         <input type="range" id="zoomSlider" min="0" max="100" value="50" />
       </div>
       <button class="zoom-step-btn" id="btnZoomOut" title="Thu nhỏ">−</button>
+    </div>
+
+    <div class="nav-mode-pill" id="navMode3DPill" aria-label="Chế độ thao tác 3D">
+      <button class="nav-mode-btn active" id="btnNavOrbit" title="Xoay mô hình (chuột trái / 1 ngón)">
+        <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/><polyline points="21 3 21 9 15 9"/></svg>
+        <span>Xoay</span>
+      </button>
+      <button class="nav-mode-btn" id="btnNavPan" title="Di chuyển mô hình (chuột trái / 1 ngón)">
+        <svg viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+        <span>Di chuyển</span>
+      </button>
     </div>
 
     <div class="section-slider-bar" id="sectionBar">
@@ -632,6 +660,8 @@ function switchMode(mode) {
     cont3d.style.display = 'block';
     tb2d.style.display = 'none';
     tb3d.style.display = 'grid';
+    const navPill = document.getElementById('navMode3DPill');
+    if (navPill) navPill.classList.add('show');
     initThreeJS();
     onResize3D();
   } else {
@@ -642,6 +672,8 @@ function switchMode(mode) {
     tb2d.style.display = 'grid';
     tb3d.style.display = 'none';
     document.getElementById('sectionBar').style.display = 'none';
+    const navPill = document.getElementById('navMode3DPill');
+    if (navPill) navPill.classList.remove('show');
     resizeCanvas();
   }
 }
@@ -1914,6 +1946,23 @@ canvas.addEventListener('pointercancel', (e) => {
   if (lastPointers.size < 2) lastPinchDist = 0;
 });
 
+canvas.addEventListener('wheel', (e) => {
+  if (currentMode !== '2D') return;
+  e.preventDefault();
+  const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) * dpr, sy = (e.clientY - rect.top) * dpr;
+  const before = screenToWorld(sx, sy);
+  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  const minZ = Math.max(1e-7, (fitZoom2D || 1) * 0.05);
+  const maxZ = Math.max(5000, (fitZoom2D || 1) * 500);
+  camera.zoom = Math.max(minZ, Math.min(maxZ, camera.zoom * factor));
+  const after = screenToWorld(sx, sy);
+  camera.x += before.x - after.x;
+  camera.y += before.y - after.y;
+  syncZoomSliderFromCamera();
+  render2D();
+}, { passive: false });
+
 // =========================================================================
 // PART 2: 3D STEP / IGES / STL ENGINE (Three.js + OpenCascade WASM)
 // =========================================================================
@@ -1924,6 +1973,8 @@ let edgesVisible3D = true;
 let gridVisible3D = true;
 let modelUpAxis = 'Z'; // 'Z' (CAD default: STEP/IGES/STL) | 'Y' (Three.js/GLB/DAE/SolidWorks)
 let current3DBadge = '3D STEP';
+let current3DUnit = 'mm';
+let navMode3D = 'orbit'; // 'orbit' | 'pan'
 let parts3D = [];
 let sectionEnabled = false;
 let clipPlanes3D = { x: null, y: null, z: null };
@@ -1948,18 +1999,55 @@ function initThreeJS() {
   camera3D = new THREE.PerspectiveCamera(45, cont.clientWidth / cont.clientHeight, 0.01, 10000);
   camera3D.position.set(4, 3, 5);
 
-  renderer3D = new THREE.WebGLRenderer({ antialias: true });
-  renderer3D.setPixelRatio(window.devicePixelRatio || 1);
+  renderer3D = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer3D.setSize(cont.clientWidth, cont.clientHeight);
   renderer3D.outputEncoding = THREE.sRGBEncoding;
   renderer3D.localClippingEnabled = true;
+  renderer3D.domElement.style.touchAction = 'none';
+  renderer3D.domElement.style.cursor = 'grab';
+  renderer3D.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
   cont.appendChild(renderer3D.domElement);
 
   controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
   controls3D.enableDamping = true;
-  controls3D.dampingFactor = 0.08;
+  controls3D.dampingFactor = 0.14;
+  controls3D.screenSpacePanning = true;
+  controls3D.rotateSpeed = 0.9;
+  controls3D.panSpeed = 1.15;
+  controls3D.zoomSpeed = 1.35;
+  controls3D.addEventListener('start', () => {
+    renderer3D.domElement.style.cursor = 'grabbing';
+  });
+  controls3D.addEventListener('end', () => {
+    renderer3D.domElement.style.cursor = navMode3D === 'pan' ? 'move' : 'grab';
+  });
   controls3D.addEventListener('change', () => {
     if (!isZoomSliding && currentMode === '3D') syncZoomSliderFromCamera();
+  });
+  applyNavMode3D(navMode3D);
+
+  // Double-click any 3D point to re-center orbit target for easy close-up inspection
+  const dblRay = new THREE.Raycaster();
+  const dblPtr = new THREE.Vector2();
+  renderer3D.domElement.addEventListener('dblclick', (e) => {
+    if (!modelGroup3D || measure3DMode) return;
+    const rect = renderer3D.domElement.getBoundingClientRect();
+    dblPtr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    dblPtr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    dblRay.setFromCamera(dblPtr, camera3D);
+    const meshes = [];
+    modelGroup3D.traverse(o => { if (o.isMesh && o.visible) meshes.push(o); });
+    const hits = dblRay.intersectObjects(meshes, false);
+    if (hits.length > 0) {
+      const hitPt = hits[0].point;
+      const offset = camera3D.position.clone().sub(controls3D.target);
+      controls3D.target.copy(hitPt);
+      const maxFocusDist = Math.max((modelBounds3D?.size || 10) * 0.45, offset.length() * 0.65);
+      if (offset.length() > maxFocusDist) offset.setLength(maxFocusDist);
+      camera3D.position.copy(hitPt).add(offset);
+      controls3D.update();
+    }
   });
 
   // Neutral CAD Studio lighting (accurate colors, no cyan color cast)
@@ -2019,7 +2107,7 @@ function initThreeJS() {
         scene3D.add(measure3DLine);
         document.getElementById('hudMeasure').style.display = 'flex';
         document.getElementById('measureText').textContent =
-          `L = ${dist.toFixed(1)} mm (ΔX:${dx.toFixed(1)} ΔY:${dy.toFixed(1)} ΔZ:${dz.toFixed(1)})`;
+          `L = ${dist.toFixed(current3DUnit === 'm' ? 2 : 1)} ${current3DUnit} (ΔX:${dx.toFixed(current3DUnit === 'm' ? 2 : 1)} ΔY:${dy.toFixed(current3DUnit === 'm' ? 2 : 1)} ΔZ:${dz.toFixed(current3DUnit === 'm' ? 2 : 1)})`;
         measure3DPoints = [];
       } else {
         document.getElementById('hudMeasure').style.display = 'flex';
@@ -2032,10 +2120,38 @@ function initThreeJS() {
     requestAnimationFrame(animate3D);
     if (currentMode === '3D' && renderer3D) {
       controls3D.update();
+      if (modelBounds3D && camera3D) {
+        const dist = camera3D.position.distanceTo(controls3D.target);
+        const desiredNear = Math.max(modelBounds3D.size * 0.0004, dist * 0.003);
+        if (Math.abs(camera3D.near - desiredNear) > desiredNear * 0.25) {
+          camera3D.near = desiredNear;
+          camera3D.updateProjectionMatrix();
+        }
+      }
       renderer3D.render(scene3D, camera3D);
     }
   }
   animate3D();
+}
+
+function applyNavMode3D(mode) {
+  navMode3D = mode === 'pan' ? 'pan' : 'orbit';
+  if (controls3D) {
+    if (navMode3D === 'pan') {
+      controls3D.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
+      controls3D.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+    } else {
+      controls3D.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
+      controls3D.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    }
+  }
+  if (renderer3D && renderer3D.domElement) {
+    renderer3D.domElement.style.cursor = navMode3D === 'pan' ? 'move' : 'grab';
+  }
+  const bO = document.getElementById('btnNavOrbit');
+  const bP = document.getElementById('btnNavPan');
+  if (bO) bO.classList.toggle('active', navMode3D === 'orbit');
+  if (bP) bP.classList.toggle('active', navMode3D === 'pan');
 }
 
 function clear3DScene() {
@@ -2095,10 +2211,20 @@ function applyShadingMode3D() {
     if (obj.isMesh && obj.material) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       mats.forEach(m => {
+        if (!m) return;
+        const origOp = (m.userData && m.userData.origOpacity !== undefined) ? m.userData.origOpacity : 1.0;
+        const origTr = (m.userData && m.userData.origTransparent !== undefined) ? m.userData.origTransparent : false;
+        const origDw = (m.userData && m.userData.origDepthWrite !== undefined) ? m.userData.origDepthWrite : true;
         m.wireframe = isWire;
-        m.transparent = isXray;
-        m.opacity = isXray ? 0.32 : 1.0;
-        m.depthWrite = !isXray;
+        if (isXray) {
+          m.transparent = true;
+          m.opacity = Math.min(origOp, 0.28);
+          m.depthWrite = false;
+        } else {
+          m.transparent = origTr;
+          m.opacity = origOp;
+          m.depthWrite = origDw;
+        }
         m.needsUpdate = true;
       });
     } else if (obj.isLineSegments) {
@@ -2131,6 +2257,7 @@ function set3DView(view) {
 
 // Project current 2D DWG/DXF entities into Three.js 3D Wireframe space so user can orbit in 3D ISO
 function build2DEntitiesIn3D(resetCam = true) {
+  current3DUnit = 'mm';
   switchMode('3D');
   clear3DScene();
   if (!entities.length) return;
@@ -2285,13 +2412,18 @@ function fitCameraTo3D() {
   applySectionPlanesToModel();
   updateGrid3D();
 
-  camera3D.near = maxDim / 1000;
-  camera3D.far = maxDim * 100;
+  camera3D.near = maxDim / 2000;
+  camera3D.far = maxDim * 120;
   camera3D.updateProjectionMatrix();
+  if (controls3D) {
+    controls3D.minDistance = Math.max(maxDim * 0.008, 0.01);
+    controls3D.maxDistance = maxDim * 12;
+  }
   set3DView('iso');
 
+  const dec = current3DUnit === 'm' ? 2 : 1;
   document.getElementById('hudCoords').textContent =
-    `Kích thước 3D: ${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} mm`;
+    `Kích thước 3D: ${size.x.toFixed(dec)} × ${size.y.toFixed(dec)} × ${size.z.toFixed(dec)} ${current3DUnit}`;
 }
 
 // Parse ISO-10303-21 STEP text to recover exact sRGB colors for compound PRODUCT nodes
@@ -2424,6 +2556,7 @@ function registerPart3D(name, srgbHex, mesh) {
 // Build 3D Sample: Industrial Agitator Mixing Tank (Bồn khuấy hóa chất Inox SUS304)
 function loadSample3DTank() {
   current3DBadge = '3D MẪU';
+  current3DUnit = 'mm';
   switchMode('3D');
   clear3DScene();
   document.getElementById('fileName').textContent = 'Bon_Khuay_SUS304_3D.step (Mẫu)';
@@ -2479,6 +2612,7 @@ function loadSample3DTank() {
 async function parseStepOrIges(file, ext) {
   currentSourceKind = '3D';
   current3DBadge = (ext === 'iges' || ext === 'igs') ? '3D IGES' : '3D STEP';
+  current3DUnit = 'mm';
   switchMode('3D');
   const loader = document.getElementById('loaderOverlay');
   loader.style.display = 'flex';
@@ -2603,6 +2737,7 @@ async function parseStepOrIges(file, ext) {
 function parseSTL(buffer) {
   currentSourceKind = '3D';
   current3DBadge = '3D STL';
+  current3DUnit = 'mm';
   switchMode('3D');
   clear3DScene();
   const u8 = new Uint8Array(buffer);
@@ -2658,10 +2793,65 @@ function parseSTL(buffer) {
 }
 
 function attachImported3DScene(rootObj, options = {}) {
-  const { forceDoubleSide = false, addEdges = false, defaultUp = 'Y', labelPrefix = 'Chi tiết' } = options;
+  const { forceDoubleSide = false, addEdges = false, convertToPBR = false, defaultUp = 'Y', labelPrefix = 'Chi tiết' } = options;
   const planes = getActiveClipPlanes();
   const toRemove = [];
   let meshCount = 0;
+  let edgeMeshesAdded = 0;
+  const MAX_EDGE_MESHES = 85;
+  const pbrCache = new Map();
+
+  const upgradeMaterial = (m, useFlat) => {
+    if (!m) return m;
+    const cacheKey = `${m.uuid}|${useFlat ? 1 : 0}`;
+    if (convertToPBR && pbrCache.has(cacheKey)) return pbrCache.get(cacheKey);
+
+    const isTransp = Boolean(m.transparent || (m.opacity !== undefined && m.opacity < 0.99));
+    const origOpacity = (m.opacity !== undefined) ? m.opacity : 1.0;
+    // Keep FrontSide for transparent shells so opposing wall faces do not double-blend into muddy fog
+    const targetSide = isTransp ? THREE.FrontSide : (forceDoubleSide ? THREE.DoubleSide : (m.side !== undefined ? m.side : THREE.FrontSide));
+
+    let out = m;
+    if (convertToPBR && (m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshBasicMaterial)) {
+      out = new THREE.MeshStandardMaterial({
+        name: m.name || '',
+        color: m.color ? m.color.clone() : new THREE.Color(0xb8b8bf),
+        map: m.map || null,
+        opacity: origOpacity,
+        transparent: isTransp,
+        depthWrite: !isTransp,
+        side: targetSide,
+        roughness: isTransp ? 0.45 : 0.65,
+        metalness: 0.04,
+        flatShading: useFlat,
+        vertexColors: Boolean(m.vertexColors),
+        clippingPlanes: planes
+      });
+      pbrCache.set(cacheKey, out);
+    } else {
+      out.side = targetSide;
+      out.transparent = isTransp;
+      out.opacity = origOpacity;
+      out.depthWrite = !isTransp;
+      out.clippingPlanes = planes;
+      if (useFlat && 'flatShading' in out) out.flatShading = true;
+    }
+
+    if (out.map) out.map.encoding = THREE.sRGBEncoding;
+    out.userData = Object.assign({}, out.userData, {
+      origOpacity,
+      origTransparent: isTransp,
+      origDepthWrite: !isTransp
+    });
+    out.wireframe = shadingMode3D === 'wireframe';
+    if (shadingMode3D === 'xray') {
+      out.transparent = true;
+      out.opacity = Math.min(origOpacity, 0.28);
+      out.depthWrite = false;
+    }
+    out.needsUpdate = true;
+    return out;
+  };
 
   rootObj.traverse(obj => {
     if (obj.isLight || obj.isCamera) {
@@ -2670,40 +2860,44 @@ function attachImported3DScene(rootObj, options = {}) {
     }
     if (!obj.isMesh) return;
     meshCount++;
-    if (obj.geometry && !obj.geometry.attributes.normal) {
+    const hadNormals = Boolean(obj.geometry && obj.geometry.attributes && obj.geometry.attributes.normal);
+    if (obj.geometry && !hadNormals) {
       obj.geometry.computeVertexNormals();
     }
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const useFlat = !hadNormals;
+
+    let anyTransp = false;
     let hexColor = '#b8b8bf';
-    mats.forEach((m, idx) => {
-      if (!m) return;
-      if (forceDoubleSide) m.side = THREE.DoubleSide;
-      m.clippingPlanes = planes;
-      m.wireframe = shadingMode3D === 'wireframe';
-      if (shadingMode3D === 'xray') {
-        m.transparent = true;
-        m.opacity = 0.32;
-        m.depthWrite = false;
-      }
-      if (m.map) m.map.encoding = THREE.sRGBEncoding;
-      if (idx === 0 && m.color) {
-        hexColor = '#' + m.color.clone().convertLinearToSRGB().getHexString();
-      }
-      m.needsUpdate = true;
-    });
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map((m, idx) => {
+        const um = upgradeMaterial(m, useFlat);
+        if (um && um.transparent && um.opacity < 0.99) anyTransp = true;
+        if (idx === 0 && um && um.color) hexColor = '#' + um.color.clone().convertLinearToSRGB().getHexString();
+        return um;
+      });
+    } else {
+      obj.material = upgradeMaterial(obj.material, useFlat);
+      if (obj.material && obj.material.transparent && obj.material.opacity < 0.99) anyTransp = true;
+      if (obj.material && obj.material.color) hexColor = '#' + obj.material.color.clone().convertLinearToSRGB().getHexString();
+    }
+
+    // Render opaque MEP pipes/columns/beams FIRST so transparent walls/floors never hide them
+    obj.renderOrder = anyTransp ? 2 : 0;
+
     const partName = obj.name || (obj.parent && obj.parent.name) || `${labelPrefix} ${meshCount}`;
     registerPart3D(partName, hexColor, obj);
 
-    if (addEdges && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+    if (addEdges && !anyTransp && edgeMeshesAdded < MAX_EDGE_MESHES && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
       const posCount = obj.geometry.attributes.position.count;
       const triCount = obj.geometry.index ? obj.geometry.index.count / 3 : posCount / 3;
-      if (triCount > 0 && triCount <= 15000) {
-        const edges = new THREE.EdgesGeometry(obj.geometry, 28);
+      if (triCount > 0 && triCount <= 9000) {
+        const edges = new THREE.EdgesGeometry(obj.geometry, 32);
         const lineSeg = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
-          color: 0x0f172a, opacity: 0.38, transparent: true, clippingPlanes: planes
+          color: 0x0f172a, opacity: 0.34, transparent: true, depthWrite: false, clippingPlanes: planes
         }));
         lineSeg.visible = edgesVisible3D && shadingMode3D !== 'wireframe';
         obj.add(lineSeg);
+        edgeMeshesAdded++;
       }
     }
   });
@@ -2720,6 +2914,7 @@ const WHITE_PIXEL_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABC
 async function parseDAE(file) {
   currentSourceKind = '3D';
   current3DBadge = '3D DAE';
+  current3DUnit = 'm';
   switchMode('3D');
   const loader = document.getElementById('loaderOverlay');
   loader.style.display = 'flex';
@@ -2747,6 +2942,7 @@ async function parseDAE(file) {
     const meshCount = attachImported3DScene(collada.scene, {
       forceDoubleSide: true,
       addEdges: true,
+      convertToPBR: true,
       defaultUp: 'Y',
       labelPrefix: 'Khối DAE'
     });
@@ -2763,6 +2959,7 @@ async function parseDAE(file) {
 async function parseGLTF(file, ext) {
   currentSourceKind = '3D';
   current3DBadge = ext === 'gltf' ? '3D GLTF' : '3D GLB';
+  current3DUnit = 'm';
   switchMode('3D');
   const loader = document.getElementById('loaderOverlay');
   loader.style.display = 'flex';
@@ -2938,9 +3135,20 @@ function renderPartsDrawer() {
     body.innerHTML = '<div style="color:var(--text-muted);padding:12px;">Chưa có chi tiết 3D nào.</div>';
     return;
   }
-  const topBar = `<div style="display:flex;gap:8px;margin-bottom:10px;">
+  const isPartTransparent = (p) => p.meshes.some(obj => {
+    if (!obj.isMesh || !obj.material) return false;
+    const ms = Array.isArray(obj.material) ? obj.material : [obj.material];
+    return ms.some(m => m && m.userData && m.userData.origTransparent && m.userData.origOpacity < 0.99);
+  });
+  const transpParts = parts3D.filter(isPartTransparent);
+  const anyTranspVis = transpParts.some(p => p.visible);
+  const shellBtn = transpParts.length
+    ? `<button class="btn" id="btnPartsToggleShell">${anyTranspVis ? 'Ẩn vỏ mờ' : 'Hiện vỏ mờ'} (${transpParts.length})</button>`
+    : '';
+  const topBar = `<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
     <button class="btn" id="btnPartsShowAll">Hiện tất cả</button>
     <button class="btn" id="btnPartsHideAll">Ẩn tất cả</button>
+    ${shellBtn}
   </div>`;
   const rows = parts3D.map((p, idx) => `
     <div class="layer-item">
@@ -2968,6 +3176,14 @@ function renderPartsDrawer() {
     parts3D.forEach(p => { p.visible = false; p.meshes.forEach(m => { m.visible = false; }); });
     renderPartsDrawer();
   };
+  const btnShell = document.getElementById('btnPartsToggleShell');
+  if (btnShell) {
+    btnShell.onclick = () => {
+      const nextVis = !anyTranspVis;
+      transpParts.forEach(p => { p.visible = nextVis; p.meshes.forEach(m => { m.visible = nextVis; }); });
+      renderPartsDrawer();
+    };
+  }
 }
 
 document.getElementById('btn3DParts').onclick = () => {
@@ -2992,6 +3208,8 @@ document.getElementById('btn3DSection').onclick = () => {
   sectionEnabled = !sectionEnabled;
   document.getElementById('btn3DSection').classList.toggle('active', sectionEnabled);
   document.getElementById('sectionBar').style.display = sectionEnabled ? 'flex' : 'none';
+  const navPillSec = document.getElementById('navMode3DPill');
+  if (navPillSec) navPillSec.classList.toggle('hidden', sectionEnabled);
   if (sectionEnabled) updateAllClipPlanes();
   applySectionPlanesToModel();
 };
@@ -3130,7 +3348,12 @@ document.getElementById('btnZoomOut').onclick = () => {
 function setZoomRailHidden(hidden) {
   const rail = document.getElementById('zoomRail');
   if (rail) rail.classList.toggle('hidden', hidden);
+  const pill = document.getElementById('navMode3DPill');
+  if (pill) pill.classList.toggle('hidden', hidden);
 }
+
+document.getElementById('btnNavOrbit').onclick = () => applyNavMode3D('orbit');
+document.getElementById('btnNavPan').onclick = () => applyNavMode3D('pan');
 
 const openLayoutSheet = () => {
   renderLayoutSheet();

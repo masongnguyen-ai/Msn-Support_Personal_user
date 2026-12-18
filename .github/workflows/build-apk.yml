@@ -32,17 +32,17 @@ jobs:
       - name: Prepare APK file
         run: |
           ls -lh app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/debug/app-debug.apk CAD-GD-v3.2.apk
+          cp app/build/outputs/apk/debug/app-debug.apk CAD-GD-v3.3.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CAD-GD-Android-APK-v3.2
-          path: CAD-GD-v3.2.apk
+          name: CAD-GD-Android-APK-v3.3
+          path: CAD-GD-v3.3.apk
 
       - name: Publish Release APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="apk-v3.2-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" CAD-GD-v3.2.apk --title "CAD GD APK v3.2 (Build #${GITHUB_RUN_NUMBER})" --notes "Them ho tro mo tep 3D .DAE (COLLADA), .GLB, .GLTF va bo sung nut dao truc Z len / Y len (mac dinh Z-up cho STEP/IGES/STL) de luoi san nam ngang dung duoi day mo hinh."
+          TAG="apk-v3.3-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" CAD-GD-v3.3.apk --title "CAD GD APK v3.3 (Build #${GITHUB_RUN_NUMBER})" --notes "Sua loi DAE lech mau va mat chi tiet ben trong (depthWrite=false va renderOrder cho tuong/san trong suot, chuyen MeshLambert sang PBR chuan, flatShading cho mat kien truc, hien don vi met), nang cap dieu khien 3D muot (nut Xoay/Di chuyen, keo chuot giua/phai de pan, double-click lay tam xoay, zoom lan chuot 2D)."
